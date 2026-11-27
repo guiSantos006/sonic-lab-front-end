@@ -261,17 +261,28 @@ export default function AuthSwitch({
 
       const authToken = loginRes?.token;
       const jwtData = authToken ? parseJwtPayload(authToken) : null;
+
+      const pickCleanName = (val: unknown): string =>
+        typeof val === 'string' && val.trim() && !val.includes('@') ? val.trim() : '';
+
       const formattedName =
-        (typeof jwtData?.name === 'string' && jwtData.name) ||
-        (typeof jwtData?.sub === 'string' && !jwtData.sub.includes('@') ? jwtData.sub : '') ||
-        (loginEmail.includes('@')
-          ? loginEmail.split('@')[0].toUpperCase().replace(/[^A-Z0-9_]/g, '_')
-          : loginEmail.toUpperCase());
+        pickCleanName(loginRes?.name) ||
+        pickCleanName(jwtData?.name) ||
+        pickCleanName(jwtData?.username) ||
+        pickCleanName(jwtData?.fullName) ||
+        pickCleanName(jwtData?.sub) ||
+        'PRODUCER';
 
       const formattedRole =
+        loginRes?.role ||
         (typeof jwtData?.role === 'string' && jwtData.role) ||
         (Array.isArray(jwtData?.roles) ? jwtData.roles.join(', ') : '') ||
         'SOUND DESIGNER';
+
+      const resolvedEmail =
+        loginRes?.email ||
+        (typeof jwtData?.email === 'string' && jwtData.email) ||
+        loginEmail.trim();
 
       setLoginSuccess(authT.loggedInSuccess);
 
@@ -280,7 +291,7 @@ export default function AuthSwitch({
         onLoginSuccess({
           name: formattedName,
           role: formattedRole,
-          email: (typeof jwtData?.email === 'string' && jwtData.email) || loginEmail.trim(),
+          email: resolvedEmail,
           token: authToken,
         });
       }, 500);
@@ -356,39 +367,9 @@ export default function AuthSwitch({
 
   // Social Sign-In Helper
   const handleSocialAction = async (provider: string) => {
-    setLoginError(null);
-    setLoginLoading(true);
-
-    try {
-      const socialEmail = loginEmail.trim().includes('@')
-        ? loginEmail.trim()
-        : `produtor.${provider.toLowerCase()}@soniclab.audio`;
-      const cleanName =
-        socialEmail.split('@')[0].toUpperCase().replace(/[^A-Z0-9_]/g, '_') || 'PRODUCER';
-
-      const loginRes = await apiLogin({
-        email: socialEmail,
-        password: `${provider.toLowerCase()}_oauth_session_token`,
-      });
-
-      setLoginSuccess(`Conectado com ${provider}!`);
-
-      setTimeout(() => {
-        setLoginLoading(false);
-        onLoginSuccess({
-          name: cleanName,
-          role: 'AUDIO PRODUCER',
-          email: socialEmail,
-          location: 'REMOTE STUDIO',
-          bio: `Produtor conectado via ${provider} no ecossistema SONIC_LAB.`,
-          token: loginRes?.token,
-        });
-      }, 500);
-    } catch (err: unknown) {
-      console.error('Social sign-in error:', err);
-      setLoginLoading(false);
-      setLoginError(`Erro ao conectar com ${provider}.`);
-    }
+    setLoginError(
+      `Login social via ${provider} não está disponível neste ambiente. Utilize seu e-mail e senha cadastrados.`
+    );
   };
 
   // Already logged in screen

@@ -1,6 +1,6 @@
 import { Kit, UserProfile } from '../types';
 import { Download, Edit3, Save, CheckCircle, Sliders, ExternalLink, ShieldCheck, Mail, Upload, Sun, Moon, Trash2 } from 'lucide-react';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { apiDeleteSoundKit } from '../utils/soundKitService';
 
@@ -34,6 +34,15 @@ export default function ProfileView({
   const [location, setLocation] = useState(profile.location);
   const [bio, setBio] = useState(profile.bio);
   const [avatar, setAvatar] = useState(profile.avatar);
+
+  useEffect(() => {
+    if (!isEditing) {
+      setUsername(profile.name);
+      setLocation(profile.location);
+      setBio(profile.bio);
+      setAvatar(profile.avatar);
+    }
+  }, [profile, isEditing]);
 
   // Settings configs states
   const [emailNotifications, setEmailNotifications] = useState(true);

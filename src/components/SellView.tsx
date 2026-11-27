@@ -38,10 +38,9 @@ import {
   analyzeZipContents,
   ZipFolderBreakdown,
   resolveAssetUrl,
-  extractAudioFileDuration,
   generateWaveformData,
 } from '../utils/soundKitService';
-import { getBackendBaseUrl } from '../utils/authService';
+import { getAuthToken, isValidAuthSession } from '../utils/authService';
 import { audioPlayer } from '../utils/audioPlayer';
 import { storeKitAudioBlob } from '../utils/audioStorage';
 
@@ -230,7 +229,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
   const [backendStatus, setBackendStatus] = useState<{ online: boolean; checked: boolean; url: string }>(() => ({
     online: false,
     checked: false,
-    url: getBackendBaseUrl(),
+    url: '',
   }));
   const [isCheckingBackend, setIsCheckingBackend] = useState(false);
 
@@ -254,7 +253,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
       const res = await apiCheckBackendStatus();
       setBackendStatus({ online: res.online, checked: true, url: res.url });
     } catch {
-      setBackendStatus({ online: false, checked: true, url: getBackendBaseUrl() });
+      setBackendStatus({ online: false, checked: true, url: '' });
     } finally {
       setIsCheckingBackend(false);
     }
@@ -395,87 +394,59 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
     }
   };
 
-  // Submit Handler: integrates 4-step backend pipeline
+  // Submit Handler: integrates 4-step real backend & S3 pipeline
   const handlePublishSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!isLoggedIn || !isValidAuthSession() || !getAuthToken()) {
+      setFormError('Faça login na sua conta antes de publicar um SoundKit no servidor.');
+      return;
+    }
+
     if (!title.trim() || !price || !description.trim()) {
       setFormError('Preencha os campos obrigatórios: Título, Preço e Descrição.');
       return;
     }
+
     setFormError(null);
     setIsUploading(true);
-    setUploadProgressStep('Iniciando processamento...');
-
-    const baseUrl = getBackendBaseUrl();
+    setUploadProgressStep('Iniciando envio para o servidor...');
 
     try {
-      let resolvedCoverUrl = coverPreviewUrl || 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&q=80&w=400';
+      let resolvedCoverUrl: string | undefined = undefined;
       let resolvedDemoData: AudioDemoPayload | undefined = undefined;
-      let resolvedFileUrl = `${baseUrl}/uploads/soundkits/packages/sample-kit.zip`;
+      let resolvedFileUrl: string | undefined = undefined;
       let detectedSamples = category === 'drum_kit' ? 180 : category === 'sample_pack' ? 120 : category === 'midi_kit' ? 95 : 64;
-      let detectedSize = '480 MB';
+      let detectedSize = '0 MB';
 
-      // 1. Upload Cover to Spring Boot if a real file was chosen
+      // 1. Upload Cover to Spring Boot / S3 if a file was chosen
       if (coverFile) {
         setUploadProgressStep('1/4: Enviando arte de capa (/soundkits/uploads/cover)...');
-        try {
-          const uploadedCoverPath = await apiUploadCover(coverFile);
-          if (uploadedCoverPath) {
-            resolvedCoverUrl = resolveAssetUrl(uploadedCoverPath);
-          }
-        } catch (err) {
-          console.warn('Cover upload to backend failed, using preview URL:', err);
-        }
+        const uploadedCoverPath = await apiUploadCover(coverFile);
+        resolvedCoverUrl = resolveAssetUrl(uploadedCoverPath);
       }
 
       // 2. Upload Demo Audio & Extract Java Waveform
-      let directDemoFileUrl: string | null = null;
       if (demoFile) {
-        setUploadProgressStep('2/4: Processando áudio demo e extraindo waveform...');
-        directDemoFileUrl = URL.createObjectURL(demoFile);
-        try {
-          resolvedDemoData = await apiUploadDemo(demoFile);
-          if (resolvedDemoData?.url) {
-            resolvedDemoData.url = resolveAssetUrl(resolvedDemoData.url);
-          }
-        } catch (err) {
-          console.warn('Demo upload to backend failed, using direct audio file URL:', err);
-        }
-
-        // Guarantee user's real audio file URL is preserved
-        if (!resolvedDemoData || !resolvedDemoData.url) {
-          const dur = await extractAudioFileDuration(demoFile);
+        setUploadProgressStep('2/4: Enviando áudio demo e extraindo waveform (/soundkits/uploads/demo)...');
+        resolvedDemoData = await apiUploadDemo(demoFile);
+        if (resolvedDemoData?.url) {
           resolvedDemoData = {
-            url: directDemoFileUrl,
-            durationInSeconds: dur,
-            waveformData: generateWaveformData(),
+            ...resolvedDemoData,
+            url: resolveAssetUrl(resolvedDemoData.url),
           };
         }
       }
 
-      // If user uploaded a demo file, preserve their audio exactly (including blob: / data:).
-      // Only if user DID NOT provide any demo file at all, assign default sample preview.
-      if (!resolvedDemoData || !resolvedDemoData.url) {
-        resolvedDemoData = {
-          url: 'https://cdn.freesound.org/previews/415/415510_5121236-lq.mp3',
-          durationInSeconds: 30,
-          waveformData: generateWaveformData(),
-        };
-      }
-
-      // 3. Upload Sample Package (ZIP)
+      // 3. Upload Sample Package (ZIP) to S3
       if (packageFile) {
-        setUploadProgressStep('3/4: Empacotando samples e gerando ZIP (/soundkits/uploads/package)...');
-        try {
-          const pkgRes = await apiUploadPackage([packageFile]);
-          if (pkgRes.fileUrl) {
-            resolvedFileUrl = resolveAssetUrl(pkgRes.fileUrl);
-          }
-          if (pkgRes.totalAudioFiles > 0) detectedSamples = pkgRes.totalAudioFiles;
-          if (pkgRes.sizeInBytes > 0) detectedSize = `${(pkgRes.sizeInBytes / (1024 * 1024)).toFixed(1)} MB`;
-        } catch (err) {
-          console.warn('Package upload to backend failed:', err);
+        setUploadProgressStep('3/4: Enviando pacote ZIP (/soundkits/uploads/package)...');
+        const pkgRes = await apiUploadPackage([packageFile]);
+        if (pkgRes.fileUrl) {
+          resolvedFileUrl = resolveAssetUrl(pkgRes.fileUrl);
         }
+        if (pkgRes.totalAudioFiles > 0) detectedSamples = pkgRes.totalAudioFiles;
+        if (pkgRes.sizeInBytes > 0) detectedSize = `${(pkgRes.sizeInBytes / (1024 * 1024)).toFixed(1)} MB`;
       }
 
       // Build contents map from user configured breakdown items
@@ -494,72 +465,44 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
         detectedSamples = totalFilesCalculated;
       }
 
-      // 4. Create SoundKit in Backend
-      setUploadProgressStep('4/4: Salvando registro do SoundKit no MongoDB (/soundkits)...');
-      let publishedKit: Kit | null = null;
-      try {
-        const backendType = categoryToBackendType(category);
-        const createdResponse = await apiCreateSoundKit({
-          title: title.trim(),
-          description: description.trim(),
-          price: parseFloat(price) || 0,
-          type: backendType,
-          coverUrl: resolvedCoverUrl,
-          fileUrl: resolvedFileUrl,
-          audioDemo: resolvedDemoData,
-          tags: tags.map((t) => t.toUpperCase()),
-          contents: Object.keys(contentsMap).length > 0 ? contentsMap : undefined,
-          specifications: {
-            creator: (creatorName || 'PRODUTOR').toUpperCase(),
-            fileCount: detectedSamples.toString(),
-            fileSize: detectedSize,
-            sampleRate: '24-Bit / 44.1kHz',
-            format: category === 'preset_bank' ? 'Serum .fxp' : category === 'midi_kit' ? 'Standard MIDI .mid' : '24-Bit WAV / Stems',
-            contentsJson: JSON.stringify(contentsMap),
-          },
-        });
-        publishedKit = soundKitResponseToKit(createdResponse);
-      } catch (err) {
-        console.warn('Backend create failed, fallback to local kit:', err);
-      }
+      // 4. Create SoundKit in Backend MongoDB
+      setUploadProgressStep('4/4: Salvando registro do SoundKit no banco (/soundkits)...');
+      const backendType = categoryToBackendType(category);
+      const safeCreator =
+        creatorName && !creatorName.includes('@') ? creatorName.trim().toUpperCase() : 'PRODUTOR';
 
-      // Fallback Kit if backend was offline
-      if (!publishedKit) {
-        const finalAudioUrl = directDemoFileUrl || resolvedDemoData.url;
-        publishedKit = {
-          id: `custom-kit-${Date.now()}`,
-          title: title,
-          creator: (creatorName || 'PRODUTOR').toUpperCase(),
-          category: category,
-          price: parseFloat(price) || 29.0,
-          description: description,
-          coverImage: resolvedCoverUrl,
-          audioDemoUrl: finalAudioUrl,
-          audioDemo: {
-            url: finalAudioUrl,
-            durationInSeconds: resolvedDemoData.durationInSeconds,
-            waveformData: resolvedDemoData.waveformData,
-          },
-          tags: tags.map((t) => t.toUpperCase()),
-          fileCount: detectedSamples,
+      const createdResponse = await apiCreateSoundKit({
+        title: title.trim(),
+        description: description.trim(),
+        price: parseFloat(price) || 0,
+        type: backendType,
+        coverUrl: resolvedCoverUrl,
+        fileUrl: resolvedFileUrl,
+        audioDemo: resolvedDemoData || {
+          url: '',
+          durationInSeconds: 0,
+          waveformData: generateWaveformData(),
+        },
+        tags: tags.map((t) => t.toUpperCase()),
+        contents: Object.keys(contentsMap).length > 0 ? contentsMap : undefined,
+        specifications: {
+          creator: safeCreator,
+          fileCount: detectedSamples.toString(),
           fileSize: detectedSize,
-          sampleRate: '24-Bit WAV',
-          royaltyFree: true,
-          contents: Object.keys(contentsMap).length > 0 ? contentsMap : getCategoryTemplate(category).reduce((acc, c) => ({ ...acc, [c.name]: c.count }), {}),
-        };
-      }
+          sampleRate: '24-Bit / 44.1kHz',
+          format: category === 'preset_bank' ? 'Serum .fxp' : category === 'midi_kit' ? 'Standard MIDI .mid' : '24-Bit WAV / Stems',
+          contentsJson: JSON.stringify(contentsMap),
+        },
+      });
 
-      // Always register user's real audio in the audio player registry
-      const playableUrl = directDemoFileUrl || publishedKit.audioDemo?.url || publishedKit.audioDemoUrl;
+      const publishedKit = soundKitResponseToKit(createdResponse);
+
+      // Register real S3/backend audio URL in the audio player registry
+      const playableUrl = publishedKit.audioDemo?.url || publishedKit.audioDemoUrl;
       if (playableUrl) {
         audioPlayer.registerKitAudio(publishedKit.id, playableUrl);
-        publishedKit.audioDemoUrl = playableUrl;
-        if (publishedKit.audioDemo) {
-          publishedKit.audioDemo.url = playableUrl;
-        }
       }
 
-      // Persist the actual uploaded file/blob to IndexedDB so it survives page reloads
       if (demoFile && publishedKit.id) {
         await storeKitAudioBlob(publishedKit.id, demoFile, demoFile.name);
       }
@@ -568,7 +511,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
       onPublish(publishedKit);
       setIsSuccess(true);
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : 'Erro ao publicar o kit.');
+      setFormError(err instanceof Error ? err.message : 'Erro ao publicar o kit no servidor.');
     } finally {
       setIsUploading(false);
       setUploadProgressStep(null);
@@ -1199,9 +1142,10 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
             </button>
             <button
               type="submit"
-              className="font-mono text-xs bg-black dark:bg-white text-white dark:text-black px-8 py-3 hover:opacity-90 transition-all uppercase tracking-wider font-extrabold cursor-pointer"
+              disabled={isUploading}
+              className="font-mono text-xs bg-black dark:bg-white text-white dark:text-black px-8 py-3 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all uppercase tracking-wider font-extrabold cursor-pointer"
             >
-              Publish Kit
+              {isUploading ? 'Publicando...' : 'Publish Kit'}
             </button>
           </div>
 

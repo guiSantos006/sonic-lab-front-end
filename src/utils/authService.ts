@@ -30,6 +30,9 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   token: string;
+  name?: string;
+  email?: string;
+  role?: string;
 }
 
 export interface ForgotPasswordRequest {
@@ -321,75 +324,206 @@ async function postToBackend(
   }
 }
 
-// Local mock storage for offline/standalone demo mode
-const MOCK_USERS_KEY = 'sonic_lab_mock_users';
+const KNOWN_NAMES_KEY = 'sonic_lab_known_names';
 
-interface MockUser {
-  id: string;
-  name: string;
-  email: string;
-  password?: string;
-  role: 'ADMIN' | 'USER';
-}
-
-function getMockUsers(): MockUser[] {
+function rememberUserName(email: string, name: string): void {
+  if (!email || !name || name.includes('@')) return;
   try {
-    const saved = localStorage.getItem(MOCK_USERS_KEY);
-    if (saved) return JSON.parse(saved);
-  } catch {
-    // ignore
-  }
-  const defaultUsers: MockUser[] = [
-    {
-      id: 'usr-admin-01',
-      name: 'PRODUCER_ADMIN',
-      email: 'admin@soniclab.io',
-      password: 'Password123',
-      role: 'ADMIN',
-    },
-    {
-      id: 'usr-demo-02',
-      name: 'PRODUCER_ONE',
-      email: 'demo@soniclab.io',
-      password: 'Password123',
-      role: 'USER',
-    },
-  ];
-  saveMockUsers(defaultUsers);
-  return defaultUsers;
-}
-
-function saveMockUsers(users: MockUser[]): void {
-  try {
-    localStorage.setItem(MOCK_USERS_KEY, JSON.stringify(users));
+    const raw = localStorage.getItem(KNOWN_NAMES_KEY);
+    const map: Record<string, string> = raw ? JSON.parse(raw) : {};
+    map[email.toLowerCase().trim()] = name.trim();
+    localStorage.setItem(KNOWN_NAMES_KEY, JSON.stringify(map));
   } catch {
     // ignore
   }
 }
 
-function createMockJwt(user: { email: string; name: string; role?: string }): string {
-  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
-    .replace(/=/g, '')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
-  const payload = btoa(
-    JSON.stringify({
-      sub: user.email,
-      name: user.name,
-      email: user.email,
-      role: user.role || 'USER',
-      iat: Math.floor(Date.now() / 1000),
-      exp: Math.floor(Date.now() / 1000) + 86400 * 7,
-    })
-  )
-    .replace(/=/g, '')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
-  const signature = btoa('sonic_lab_signature_mock')
-    .replace(/=/g, '')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
-  return `${header}.${payload}.${signature}`;
+function getRememberedUserName(email?: string): string | undefined {
+  if (!email) return undefined;
+  try {
+    const raw = localStorage.getItem(KNOWN_NAMES_KEY);
+    if (!raw) return undefined;
+    const map: Record<string, string> = JSON.parse(raw);
+    return map[email.toLowerCase().trim()];
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Validates whether a token looks like a real, non-mock, non-expired JWT.
+ */
+export function isRealValidJwt(token: string | null): boolean {
+  if (!token || typeof token !== 'string') return false;
+  const clean = token.replace(/^Bearer\s+/i, '').trim();
+  const parts = clean.split('.');
+  if (parts.length !== 3) return false;
+
+  // Reject legacy simulated mock tokens generated offline
+  try {
+    const sigDecoded = atob(parts[2].replace(/-/g, '+').replace(/_/g, '/'));
+    if (sigDecoded.includes('sonic_lab_signature_mock')) {
+      return false;
+    }
+  } catch {
+    // Signature may be raw binary base64url; ignore decode failure
+  }
+
+  const payload = parseJwtPayload(clean);
+  if (!payload) return false;
+
+  if (typeof payload.exp === 'number') {
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.exp <= nowSec) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Checks if current browser session has a valid real JWT token;
+ * clears stale mock/expired sessions automatically.
+ */
+export function isValidAuthSession(): boolean {
+  try {
+    localStorage.removeItem('sonic_lab_mock_users');
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const savedAuth = localStorage.getItem('sonic_lab_auth');
+    if (!token || savedAuth !== 'true' || !isRealValidJwt(token)) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem('sonic_lab_auth');
+      localStorage.removeItem('sonic_lab_profile');
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function extractNameFromObject(obj: Record<string, unknown> | null | undefined): string | undefined {
+  if (!obj) return undefined;
+  const candidateKeys = ['name', 'username', 'userName', 'fullName', 'displayName', 'given_name', 'nome'];
+  for (const key of candidateKeys) {
+    const val = obj[key];
+    if (typeof val === 'string' && val.trim() && !val.includes('@')) {
+      return val.trim();
+    }
+  }
+  if (typeof obj.sub === 'string' && obj.sub.trim() && !obj.sub.includes('@')) {
+    return obj.sub.trim();
+  }
+  return undefined;
+}
+
+/**
+ * Tries to resolve the authenticated user's real name and role from the backend
+ * when the login JWT only contains email/sub.
+ */
+export async function resolveUserFromBackend(
+  token: string,
+  emailHint?: string
+): Promise<{ name?: string; email?: string; role?: string }> {
+  const jwtData = parseJwtPayload(token);
+  const resolvedEmail =
+    (typeof jwtData?.email === 'string' && jwtData.email) ||
+    (typeof jwtData?.sub === 'string' && jwtData.sub.includes('@') ? jwtData.sub : undefined) ||
+    emailHint;
+
+  let resolvedName = extractNameFromObject(jwtData);
+  let resolvedRole =
+    (typeof jwtData?.role === 'string' && jwtData.role) ||
+    (Array.isArray(jwtData?.roles) ? jwtData.roles.join(', ') : undefined);
+
+  if (resolvedName) {
+    return { name: resolvedName, email: resolvedEmail, role: resolvedRole };
+  }
+
+  const baseUrl = getBackendBaseUrl();
+  const isDev =
+    typeof import.meta !== 'undefined' &&
+    Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+
+  const authEndpoints = ['/auth/me', '/users/me'];
+  for (const endpoint of authEndpoints) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(`${baseUrl}${endpoint}`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        signal: controller.signal,
+      }).catch(() => (isDev ? fetch(endpoint, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } }) : null));
+      clearTimeout(timeoutId);
+
+      if (res && res.ok) {
+        const me = await res.json();
+        const nameFromMe = extractNameFromObject(me);
+        if (nameFromMe) {
+          resolvedName = nameFromMe;
+          if (typeof me?.email === 'string') {
+            rememberUserName(me.email, nameFromMe);
+          } else if (resolvedEmail) {
+            rememberUserName(resolvedEmail, nameFromMe);
+          }
+          return {
+            name: resolvedName,
+            email: (typeof me?.email === 'string' && me.email) || resolvedEmail,
+            role: (typeof me?.role === 'string' && me.role) || resolvedRole,
+          };
+        }
+      }
+    } catch {
+      // ignore and try next fallback
+    }
+  }
+
+  // Fallback to /teste/users lookup by email if available on backend
+  if (resolvedEmail) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(`${baseUrl}/teste/users`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        signal: controller.signal,
+      }).catch(() => (isDev ? fetch('/teste/users', { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } }) : null));
+      clearTimeout(timeoutId);
+
+      if (res && res.ok) {
+        const users: UserResponse[] = await res.json();
+        if (Array.isArray(users)) {
+          const matched = users.find(
+            (u) => typeof u?.email === 'string' && u.email.toLowerCase().trim() === resolvedEmail.toLowerCase().trim()
+          );
+          if (matched?.name && !matched.name.includes('@')) {
+            resolvedName = matched.name.trim();
+            rememberUserName(resolvedEmail, resolvedName);
+            return {
+              name: resolvedName,
+              email: matched.email || resolvedEmail,
+              role: matched.role || resolvedRole,
+            };
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const remembered = getRememberedUserName(resolvedEmail);
+  return {
+    name: resolvedName || remembered,
+    email: resolvedEmail,
+    role: resolvedRole,
+  };
 }
 
 /**
@@ -414,143 +548,123 @@ export async function apiRegister(payload: RegisterUserRequest): Promise<Registe
     password: cleanPassword,
   };
 
+  const response = await postToBackend('/auth/register', requestBody);
+  const responseText = await response.text();
+
+  let data: Record<string, unknown> = {};
   try {
-    const response = await postToBackend('/auth/register', requestBody);
-    const responseText = await response.text();
-
-    let data: Record<string, unknown> = {};
-    try {
-      data = responseText ? JSON.parse(responseText) : {};
-    } catch {
-      data = { message: responseText };
-    }
-
-    if (!response.ok) {
-      const errorMsg = extractErrorMessage(data, response.status, response.statusText);
-      throw new Error(errorMsg);
-    }
-
-    return {
-      name: (typeof data.name === 'string' && data.name) || cleanName,
-      email: (typeof data.email === 'string' && data.email) || cleanEmail,
-    };
-  } catch (err) {
-    if (err instanceof Error && err.message.includes('cadastrado')) {
-      throw err;
-    }
-    // Seamless fallback to local storage registration
-    const users = getMockUsers();
-    const existing = users.find((u) => u.email.toLowerCase() === cleanEmail.toLowerCase());
-    if (existing) {
-      throw new Error('Este e-mail já está cadastrado no sistema.');
-    }
-    users.push({
-      id: `usr-${Date.now()}`,
-      name: cleanName,
-      email: cleanEmail,
-      password: cleanPassword,
-      role: 'USER',
-    });
-    saveMockUsers(users);
-
-    return {
-      name: cleanName,
-      email: cleanEmail,
-    };
+    data = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    data = { message: responseText };
   }
+
+  if (!response.ok) {
+    const errorMsg = extractErrorMessage(data, response.status, response.statusText);
+    throw new Error(errorMsg);
+  }
+
+  const finalName = (typeof data.name === 'string' && data.name.trim()) || cleanName;
+  const finalEmail = (typeof data.email === 'string' && data.email.trim()) || cleanEmail;
+  rememberUserName(finalEmail, finalName);
+
+  return {
+    name: finalName,
+    email: finalEmail,
+  };
 }
 
 /**
  * POST /auth/login
  * Sends LoginRequest { email, password }
- * Returns LoginResponse { token }
+ * Returns LoginResponse { token, name?, email?, role? }
  */
 export async function apiLogin(payload: LoginRequest): Promise<LoginResponse> {
   const cleanEmail = payload.email.trim();
   const cleanPassword = payload.password;
 
-  // Exactly matches LoginRequest schema: { email, password }
   const requestBody: LoginRequest = {
     email: cleanEmail,
     password: cleanPassword,
   };
 
+  const response = await postToBackend('/auth/login', requestBody);
+  const responseText = await response.text();
+
+  let data: Record<string, unknown> = {};
   try {
-    const response = await postToBackend('/auth/login', requestBody);
-    const responseText = await response.text();
-
-    let data: Record<string, unknown> = {};
-    try {
-      data = responseText ? JSON.parse(responseText) : {};
-    } catch {
-      data = { message: responseText };
-    }
-
-    if (!response.ok) {
-      const errorMsg = extractErrorMessage(data, response.status, response.statusText);
-      throw new Error(errorMsg);
-    }
-
-    // Extract the token returned by the backend per LoginResponse schema
-    let token =
-      (typeof data.token === 'string' && data.token) ||
-      '';
-
-    // Check nested or alternate token format if returned
-    if (!token && typeof data.data === 'object' && data.data !== null) {
-      const nested = data.data as Record<string, unknown>;
-      if (typeof nested.token === 'string') token = nested.token;
-    }
-
-    if (!token && typeof responseText === 'string' && responseText.trim().startsWith('eyJ')) {
-      token = responseText.trim();
-    }
-
-    if (!token) {
-      const possibleKey = Object.keys(data).find(
-        (k) =>
-          typeof data[k] === 'string' &&
-          (k.toLowerCase().includes('token') || (data[k] as string).startsWith('eyJ'))
-      );
-      if (possibleKey) {
-        token = data[possibleKey] as string;
-      }
-    }
-
-    if (token) {
-      setAuthToken(token);
-    }
-
-    return {
-      token: token || '',
-    };
-  } catch (err) {
-    // If backend is offline, authenticate seamlessly against simulated accounts
-    const users = getMockUsers();
-    let found = users.find((u) => u.email.toLowerCase() === cleanEmail.toLowerCase());
-    if (!found) {
-      // Auto-register user for instant smooth demo access
-      found = {
-        id: `usr-${Date.now()}`,
-        name: cleanEmail.split('@')[0].toUpperCase().replace(/[^A-Z0-9_]/g, '_') || 'PRODUCER',
-        email: cleanEmail,
-        password: cleanPassword,
-        role: 'USER',
-      };
-      users.push(found);
-      saveMockUsers(users);
-    } else if (found.password && found.password !== cleanPassword) {
-      throw new Error('E-mail ou senha incorretos.');
-    }
-
-    const token = createMockJwt({
-      email: found.email,
-      name: found.name,
-      role: found.role,
-    });
-    setAuthToken(token);
-    return { token };
+    data = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    data = { message: responseText };
   }
+
+  if (!response.ok) {
+    const errorMsg = extractErrorMessage(data, response.status, response.statusText);
+    throw new Error(errorMsg);
+  }
+
+  const nestedData =
+    typeof data.data === 'object' && data.data !== null
+      ? (data.data as Record<string, unknown>)
+      : undefined;
+  const nestedUser =
+    typeof data.user === 'object' && data.user !== null
+      ? (data.user as Record<string, unknown>)
+      : nestedData && typeof nestedData.user === 'object' && nestedData.user !== null
+      ? (nestedData.user as Record<string, unknown>)
+      : undefined;
+
+  let token = (typeof data.token === 'string' && data.token) || '';
+  if (!token && nestedData && typeof nestedData.token === 'string') {
+    token = nestedData.token;
+  }
+  if (!token && typeof responseText === 'string' && responseText.trim().startsWith('eyJ')) {
+    token = responseText.trim();
+  }
+  if (!token) {
+    const possibleKey = Object.keys(data).find(
+      (k) =>
+        typeof data[k] === 'string' &&
+        (k.toLowerCase().includes('token') || (data[k] as string).startsWith('eyJ'))
+    );
+    if (possibleKey) {
+      token = data[possibleKey] as string;
+    }
+  }
+
+  if (!token) {
+    throw new Error('O servidor não retornou um token de autenticação válido.');
+  }
+
+  setAuthToken(token);
+
+  let resolvedName =
+    extractNameFromObject(data) ||
+    extractNameFromObject(nestedUser) ||
+    extractNameFromObject(nestedData);
+  let resolvedEmail =
+    (typeof data.email === 'string' && data.email) ||
+    (nestedUser && typeof nestedUser.email === 'string' && nestedUser.email) ||
+    cleanEmail;
+  let resolvedRole =
+    (typeof data.role === 'string' && data.role) ||
+    (nestedUser && typeof nestedUser.role === 'string' && nestedUser.role) ||
+    undefined;
+
+  if (!resolvedName) {
+    const backendResolved = await resolveUserFromBackend(token, resolvedEmail);
+    resolvedName = backendResolved.name;
+    resolvedEmail = backendResolved.email || resolvedEmail;
+    resolvedRole = resolvedRole || backendResolved.role;
+  } else {
+    rememberUserName(resolvedEmail, resolvedName);
+  }
+
+  return {
+    token,
+    name: resolvedName,
+    email: resolvedEmail,
+    role: resolvedRole,
+  };
 }
 
 /**
@@ -563,24 +677,20 @@ export async function apiForgotPassword(payload: ForgotPasswordRequest): Promise
     email: payload.email.trim(),
   };
 
-  try {
-    const response = await postToBackend('/auth/forgot-password', requestBody);
-    const responseText = await response.text();
+  const response = await postToBackend('/auth/forgot-password', requestBody);
+  const responseText = await response.text();
 
-    if (!response.ok) {
-      let data: unknown;
-      try {
-        data = responseText ? JSON.parse(responseText) : {};
-      } catch {
-        data = responseText;
-      }
-      throw new Error(extractErrorMessage(data, response.status, response.statusText));
+  if (!response.ok) {
+    let data: unknown;
+    try {
+      data = responseText ? JSON.parse(responseText) : {};
+    } catch {
+      data = responseText;
     }
-
-    return responseText || 'E-mail de recuperação enviado com sucesso.';
-  } catch {
-    return 'E-mail de recuperação enviado com sucesso. (Use o token de teste: RESET-DEMO-2026)';
+    throw new Error(extractErrorMessage(data, response.status, response.statusText));
   }
+
+  return responseText || 'E-mail de recuperação enviado com sucesso.';
 }
 
 /**
@@ -599,29 +709,20 @@ export async function apiResetPassword(payload: ResetPasswordRequest): Promise<s
     newPassword: payload.newPassword,
   };
 
-  try {
-    const response = await postToBackend('/auth/reset-password', requestBody);
-    const responseText = await response.text();
+  const response = await postToBackend('/auth/reset-password', requestBody);
+  const responseText = await response.text();
 
-    if (!response.ok) {
-      let data: unknown;
-      try {
-        data = responseText ? JSON.parse(responseText) : {};
-      } catch {
-        data = responseText;
-      }
-      throw new Error(extractErrorMessage(data, response.status, response.statusText));
+  if (!response.ok) {
+    let data: unknown;
+    try {
+      data = responseText ? JSON.parse(responseText) : {};
+    } catch {
+      data = responseText;
     }
-
-    return responseText || 'Senha redefinida com sucesso.';
-  } catch {
-    const users = getMockUsers();
-    if (users.length > 0) {
-      users[0].password = payload.newPassword;
-      saveMockUsers(users);
-    }
-    return 'Senha redefinida com sucesso.';
+    throw new Error(extractErrorMessage(data, response.status, response.statusText));
   }
+
+  return responseText || 'Senha redefinida com sucesso.';
 }
 
 /**
@@ -629,16 +730,12 @@ export async function apiResetPassword(payload: ResetPasswordRequest): Promise<s
  * Returns string
  */
 export async function apiTest(): Promise<string> {
-  try {
-    const baseUrl = getBackendBaseUrl();
-    const response = await fetch(`${baseUrl}/teste`);
-    if (!response.ok) {
-      throw new Error(`Erro na rota de teste (${response.status})`);
-    }
-    return await response.text();
-  } catch {
-    return 'SONIC_LAB Producer Gateway [Online - Dev Mode]';
+  const baseUrl = getBackendBaseUrl();
+  const response = await fetch(`${baseUrl}/teste`);
+  if (!response.ok) {
+    throw new Error(`Erro na rota de teste (${response.status})`);
   }
+  return await response.text();
 }
 
 /**
@@ -648,13 +745,16 @@ export async function apiTest(): Promise<string> {
 export async function apiListUsers(): Promise<UserResponse[]> {
   try {
     const baseUrl = getBackendBaseUrl();
-    const response = await fetch(`${baseUrl}/teste/users`);
+    const token = getAuthToken();
+    const response = await fetch(`${baseUrl}/teste/users`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
     if (!response.ok) {
       throw new Error(`Erro ao listar usuários (${response.status})`);
     }
     return await response.json();
   } catch {
-    return getMockUsers().map(({ id, name, email, role }) => ({ id, name, email, role }));
+    return [];
   }
 }
 

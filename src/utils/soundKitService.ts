@@ -82,30 +82,12 @@ export interface SoundKitUploadResponse {
   totalAudioFiles: number;
 }
 
-// Local mock storage key
-const MOCK_SOUNDKITS_KEY = 'sonic_lab_backend_mock_kits';
-const MOCK_MODE_KEY = 'sonic_lab_mock_mode_enabled';
-
-/**
- * Check if Mock Mode is enabled
- */
-export function isMockMode(): boolean {
-  try {
-    return localStorage.getItem(MOCK_MODE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Enable or disable Mock Mode
- */
-export function setMockMode(enabled: boolean): void {
-  try {
-    localStorage.setItem(MOCK_MODE_KEY, enabled ? 'true' : 'false');
-  } catch {
-    // ignore
-  }
+// Purge legacy mock SoundKit keys from localStorage so DB remains source of truth
+try {
+  localStorage.removeItem('sonic_lab_backend_mock_kits');
+  localStorage.removeItem('sonic_lab_mock_mode_enabled');
+} catch {
+  // ignore
 }
 
 /**
@@ -235,10 +217,18 @@ export function soundKitResponseToKit(item: SoundKitResponse): Kit {
     }
   }
 
+  const rawCreator =
+    (item as unknown as { creatorName?: string; creator?: string }).creatorName ||
+    (item as unknown as { creator?: string }).creator ||
+    item.specifications?.creator ||
+    '';
+  const cleanCreator =
+    rawCreator && !rawCreator.includes('@') ? rawCreator.trim() : 'PRODUTOR';
+
   return {
     id: item.id,
     title: item.title,
-    creator: item.specifications?.creator || 'PRODUTOR',
+    creator: cleanCreator,
     category,
     price: typeof item.price === 'number' ? item.price : parseFloat(item.price as unknown as string) || 0,
     description: item.description || '',
@@ -302,37 +292,21 @@ async function resilientFetch(subPath: string, init?: RequestInit): Promise<Resp
   }
 }
 
-/**
- * Initialize mock kit storage with realistic seed items if empty
- */
-function getStoredMockKits(): SoundKitResponse[] {
+async function extractHttpError(response: Response, fallbackMessage: string): Promise<string> {
   try {
-    const saved = localStorage.getItem(MOCK_SOUNDKITS_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        // Filter out legacy demo mock kits
-        const legacyMockIds = new Set(['mock-sk-001', 'mock-sk-002', 'mock-sk-003']);
-        const cleaned = parsed.filter((k: SoundKitResponse) => !legacyMockIds.has(k.id));
-        localStorage.setItem(MOCK_SOUNDKITS_KEY, JSON.stringify(cleaned));
-        return cleaned;
-      }
+    const text = await response.text();
+    if (!text) return `${fallbackMessage} (${response.status})`;
+    try {
+      const json = JSON.parse(text);
+      if (typeof json?.message === 'string' && json.message.trim()) return json.message.trim();
+      if (typeof json?.error === 'string' && json.error.trim()) return json.error.trim();
+      if (typeof json?.detail === 'string' && json.detail.trim()) return json.detail.trim();
+    } catch {
+      // plain text body
     }
+    return text.trim();
   } catch {
-    // ignore
-  }
-
-  return [];
-}
-
-/**
- * Save mock kits to storage
- */
-function saveMockKits(kits: SoundKitResponse[]): void {
-  try {
-    localStorage.setItem(MOCK_SOUNDKITS_KEY, JSON.stringify(kits));
-  } catch {
-    // ignore
+    return `${fallbackMessage} (${response.status})`;
   }
 }
 
@@ -342,10 +316,6 @@ function saveMockKits(kits: SoundKitResponse[]): void {
 export async function apiSearchSoundKits(
   params?: SoundKitFilterParams
 ): Promise<PageResponse<SoundKitResponse>> {
-  if (isMockMode()) {
-    return filterMockKits(params);
-  }
-
   const query = new URLSearchParams();
   if (params?.q) query.set('q', params.q.trim());
   if (params?.type) query.set('type', params.type);
@@ -363,115 +333,38 @@ export async function apiSearchSoundKits(
 
   const subPath = `/soundkits${query.toString() ? `?${query.toString()}` : ''}`;
 
-  try {
-    const response = await resilientFetch(subPath);
-    if (!response.ok) {
-      throw new Error(`Falha ao carregar SoundKits (${response.status}: ${response.statusText})`);
-    }
-    return await response.json();
-  } catch (err) {
-    // If backend is not running, gracefully fallback to mock simulator
-    return filterMockKits(params);
+  const response = await resilientFetch(subPath);
+  if (!response.ok) {
+    throw new Error(await extractHttpError(response, 'Falha ao carregar SoundKits'));
   }
-}
-
-function filterMockKits(params?: SoundKitFilterParams): PageResponse<SoundKitResponse> {
-  let list = getStoredMockKits().filter((k) => k.active !== false);
-
-  if (params?.q) {
-    const q = params.q.toLowerCase();
-    list = list.filter(
-      (k) =>
-        k.title.toLowerCase().includes(q) ||
-        k.description.toLowerCase().includes(q) ||
-        k.tags.some((t) => t.toLowerCase().includes(q))
-    );
-  }
-
-  if (params?.type) {
-    list = list.filter((k) => k.type === params.type);
-  }
-
-  if (params?.tags && params.tags.length > 0) {
-    const upperTags = params.tags.map((t) => t.toUpperCase());
-    list = list.filter((k) => k.tags.some((t) => upperTags.includes(t.toUpperCase())));
-  }
-
-  if (params?.minPrice !== undefined) {
-    list = list.filter((k) => k.price >= (params.minPrice || 0));
-  }
-
-  if (params?.maxPrice !== undefined) {
-    list = list.filter((k) => k.price <= (params.maxPrice || Infinity));
-  }
-
-  const page = params?.page || 0;
-  const size = params?.size || 12;
-  const totalElements = list.length;
-  const totalPages = Math.ceil(totalElements / size) || 1;
-  const content = list.slice(page * size, (page + 1) * size);
-
-  return {
-    content,
-    page,
-    size,
-    totalElements,
-    totalPages,
-    isFirst: page === 0,
-    isLast: page >= totalPages - 1,
-  };
+  return await response.json();
 }
 
 /**
  * GET /soundkits/{id}
  */
 export async function apiGetSoundKitById(id: string): Promise<SoundKitResponse> {
-  if (isMockMode()) {
-    const found = getStoredMockKits().find((k) => k.id === id);
-    if (found) return found;
-    throw new Error(`SoundKit #${id} não encontrado`);
+  const response = await resilientFetch(`/soundkits/${id}`);
+  if (!response.ok) {
+    throw new Error(await extractHttpError(response, 'SoundKit não encontrado'));
   }
-
-  try {
-    const response = await resilientFetch(`/soundkits/${id}`);
-    if (!response.ok) {
-      throw new Error(`SoundKit não encontrado (${response.status})`);
-    }
-    return await response.json();
-  } catch (err) {
-    const found = getStoredMockKits().find((k) => k.id === id);
-    if (found) return found;
-    throw err;
-  }
+  return await response.json();
 }
 
 /**
  * GET /soundkits/tags
  */
 export async function apiGetSoundKitTags(): Promise<string[]> {
-  if (isMockMode()) {
-    return getMockTags();
-  }
-
   try {
     const response = await resilientFetch('/soundkits/tags');
     if (!response.ok) {
-      throw new Error(`Falha ao obter tags (${response.status})`);
+      return [];
     }
-    return await response.json();
+    const data = await response.json();
+    return Array.isArray(data) ? data : [];
   } catch {
-    return getMockTags();
+    return [];
   }
-}
-
-function getMockTags(): string[] {
-  const kits = getStoredMockKits();
-  const tagSet = new Set<string>();
-  kits.forEach((k) => k.tags?.forEach((t) => tagSet.add(t.toUpperCase())));
-  if (tagSet.size === 0) {
-    return ['TECHNO', 'TRAP', 'ANALOG', 'LO-FI', 'SERUM', 'SYNTHWAVE', 'MODULAR', 'BASS'];
-  }
-  return Array.from(tagSet);
 }
 
 /**
@@ -479,42 +372,24 @@ function getMockTags(): string[] {
  * Multipart upload for kit artwork
  */
 export async function apiUploadCover(file: File): Promise<string> {
-  if (isMockMode()) {
-    return simulateCoverUpload(file);
-  }
-
   const formData = new FormData();
   formData.append('file', file);
 
-  try {
-    const response = await resilientFetch('/soundkits/uploads/cover', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(errorText || `Falha no upload da capa (${response.status})`);
-    }
-
-    const data = await response.json();
-    return data.coverUrl || '';
-  } catch (err) {
-    return simulateCoverUpload(file);
-  }
-}
-
-async function simulateCoverUpload(file: File): Promise<string> {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      resolve((e.target?.result as string) || 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&q=80&w=400');
-    };
-    reader.onerror = () => {
-      resolve('https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&q=80&w=400');
-    };
-    reader.readAsDataURL(file);
+  const response = await resilientFetch('/soundkits/uploads/cover', {
+    method: 'POST',
+    body: formData,
   });
+
+  if (!response.ok) {
+    throw new Error(await extractHttpError(response, 'Falha no upload da capa'));
+  }
+
+  const data = await response.json();
+  const url = data.coverUrl || data.fileUrl || data.url || '';
+  if (!url) {
+    throw new Error('O servidor não retornou a URL da capa após o upload.');
+  }
+  return url;
 }
 
 /**
@@ -522,28 +397,19 @@ async function simulateCoverUpload(file: File): Promise<string> {
  * Multipart upload for audio demo + Java waveform extraction (100 points)
  */
 export async function apiUploadDemo(file: File): Promise<AudioDemoPayload> {
-  if (isMockMode()) {
-    return simulateDemoUpload(file);
-  }
-
   const formData = new FormData();
   formData.append('file', file);
 
-  try {
-    const response = await resilientFetch('/soundkits/uploads/demo', {
-      method: 'POST',
-      body: formData,
-    });
+  const response = await resilientFetch('/soundkits/uploads/demo', {
+    method: 'POST',
+    body: formData,
+  });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(errorText || `Falha no upload da demonstração de áudio (${response.status})`);
-    }
-
-    return await response.json();
-  } catch {
-    return simulateDemoUpload(file);
+  if (!response.ok) {
+    throw new Error(await extractHttpError(response, 'Falha no upload da demonstração de áudio'));
   }
+
+  return await response.json();
 }
 
 export async function extractAudioFileDuration(file: File): Promise<number> {
@@ -564,63 +430,26 @@ export async function extractAudioFileDuration(file: File): Promise<number> {
   });
 }
 
-async function simulateDemoUpload(file: File): Promise<AudioDemoPayload> {
-  const durationInSeconds = await extractAudioFileDuration(file);
-  const waveformData = generateWaveformData();
-  const localUrl = URL.createObjectURL(file);
-  return {
-    url: localUrl,
-    durationInSeconds,
-    waveformData,
-  };
-}
-
 /**
  * POST /soundkits/uploads/package
  * Multipart upload for samples / zip package
  */
 export async function apiUploadPackage(files: File[]): Promise<SoundKitUploadResponse> {
-  if (isMockMode()) {
-    return simulatePackageUpload(files);
-  }
-
   const formData = new FormData();
   files.forEach((file) => {
     formData.append('files', file);
   });
 
-  try {
-    const response = await resilientFetch('/soundkits/uploads/package', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(errorText || `Falha no upload do pacote de áudio (${response.status})`);
-    }
-
-    return await response.json();
-  } catch {
-    return simulatePackageUpload(files);
-  }
-}
-
-function simulatePackageUpload(files: File[]): SoundKitUploadResponse {
-  let totalBytes = 0;
-  files.forEach((f) => {
-    totalBytes += f.size || 150000000;
+  const response = await resilientFetch('/soundkits/uploads/package', {
+    method: 'POST',
+    body: formData,
   });
-  if (totalBytes === 0) totalBytes = 345000000; // ~345 MB default
 
-  // Estimate total audio files based on file count or zip heuristic
-  const totalAudioFiles = files.length > 1 ? files.length : Math.floor(Math.random() * 80) + 120;
+  if (!response.ok) {
+    throw new Error(await extractHttpError(response, 'Falha no upload do pacote de áudio'));
+  }
 
-  return {
-    fileUrl: `https://storage.soniclab.io/packages/pack-${Date.now()}.zip`,
-    sizeInBytes: totalBytes,
-    totalAudioFiles,
-  };
+  return await response.json();
 }
 
 /**
@@ -629,68 +458,27 @@ function simulatePackageUpload(files: File[]): SoundKitUploadResponse {
  */
 export async function apiCreateSoundKit(request: CreateSoundKitRequest): Promise<SoundKitResponse> {
   const token = getAuthToken();
-
-  if (isMockMode()) {
-    return simulateCreateSoundKit(request);
+  if (!token) {
+    throw new Error('Sessão não autenticada. Faça login para publicar um SoundKit.');
   }
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
+    Authorization: `Bearer ${token}`,
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  const response = await resilientFetch('/soundkits', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(request),
+  });
+
+  if (!response.ok) {
+    throw new Error(await extractHttpError(response, 'Falha ao criar SoundKit no servidor'));
   }
 
-  try {
-    const response = await resilientFetch('/soundkits', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(request),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(errorText || `Falha ao criar SoundKit (${response.status})`);
-    }
-
-    const created: SoundKitResponse = await response.json();
-    // Cache in mock list too for smooth UI
-    const existing = getStoredMockKits();
-    saveMockKits([created, ...existing]);
-    return created;
-  } catch (err) {
-    return simulateCreateSoundKit(request);
-  }
-}
-
-function simulateCreateSoundKit(request: CreateSoundKitRequest): SoundKitResponse {
-  const newKit: SoundKitResponse = {
-    id: `sk-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    title: request.title,
-    description: request.description || '',
-    price: request.price,
-    creatorId: 'user-producer-current',
-    type: request.type,
-    coverUrl: request.coverUrl || 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&q=80&w=400',
-    fileUrl: request.fileUrl || `https://storage.soniclab.io/packages/kit-${Date.now()}.zip`,
-    audioDemo: request.audioDemo || {
-      url: 'https://cdn.freesound.org/previews/415/415510_5121236-lq.mp3',
-      durationInSeconds: 90,
-      waveformData: generateWaveformData(),
-    },
-    tags: request.tags || ['CUSTOM', 'NEW'],
-    specifications: request.specifications,
-    contents: request.contents,
-    active: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
-
-  const existing = getStoredMockKits();
-  saveMockKits([newKit, ...existing]);
-  return newKit;
+  return await response.json();
 }
 
 /**
@@ -698,50 +486,22 @@ function simulateCreateSoundKit(request: CreateSoundKitRequest): SoundKitRespons
  */
 export async function apiGetMySoundKits(page = 0, size = 50): Promise<PageResponse<SoundKitResponse>> {
   const token = getAuthToken();
-
-  if (isMockMode()) {
-    const all = getStoredMockKits().filter((k) => k.active !== false);
-    return {
-      content: all,
-      page,
-      size,
-      totalElements: all.length,
-      totalPages: 1,
-      isFirst: true,
-      isLast: true,
-    };
+  if (!token) {
+    throw new Error('Sessão não autenticada.');
   }
 
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-  };
+  const response = await resilientFetch(`/soundkits/my-kits?page=${page}&size=${size}`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (!response.ok) {
+    throw new Error(await extractHttpError(response, 'Falha ao obter seus SoundKits'));
   }
 
-  try {
-    const response = await resilientFetch(`/soundkits/my-kits?page=${page}&size=${size}`, {
-      headers,
-    });
-
-    if (!response.ok) {
-      throw new Error(`Falha ao obter seus kits (${response.status})`);
-    }
-
-    return await response.json();
-  } catch {
-    const all = getStoredMockKits().filter((k) => k.active !== false);
-    return {
-      content: all,
-      page,
-      size,
-      totalElements: all.length,
-      totalPages: 1,
-      isFirst: true,
-      isLast: true,
-    };
-  }
+  return await response.json();
 }
 
 /**
@@ -749,35 +509,19 @@ export async function apiGetMySoundKits(page = 0, size = 50): Promise<PageRespon
  */
 export async function apiDeleteSoundKit(id: string): Promise<void> {
   const token = getAuthToken();
-
-  if (isMockMode()) {
-    const kits = getStoredMockKits().map((k) => (k.id === id ? { ...k, active: false } : k));
-    saveMockKits(kits);
-    return;
+  if (!token) {
+    throw new Error('Sessão não autenticada. Faça login para desativar um SoundKit.');
   }
 
-  const headers: Record<string, string> = {};
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
+  const response = await resilientFetch(`/soundkits/${id}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
 
-  try {
-    const response = await resilientFetch(`/soundkits/${id}`, {
-      method: 'DELETE',
-      headers,
-    });
-
-    if (!response.ok) {
-      throw new Error(`Falha ao desativar SoundKit (${response.status})`);
-    }
-
-    // Keep mock in sync
-    const kits = getStoredMockKits().map((k) => (k.id === id ? { ...k, active: false } : k));
-    saveMockKits(kits);
-  } catch (err) {
-    // If backend unreachable, perform soft deactivate in storage
-    const kits = getStoredMockKits().map((k) => (k.id === id ? { ...k, active: false } : k));
-    saveMockKits(kits);
+  if (!response.ok) {
+    throw new Error(await extractHttpError(response, 'Falha ao desativar SoundKit'));
   }
 }
 

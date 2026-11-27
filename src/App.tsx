@@ -10,7 +10,12 @@ import { Sparkles, Terminal, X, CheckCircle, Info } from 'lucide-react';
 // Data & Types
 import { INITIAL_KITS, DEFAULT_PROFILE, PURCHASED_KITS_MOCK } from './data';
 import { Kit, UserProfile, ViewType } from './types';
-import { clearAuthToken } from './utils/authService';
+import {
+  clearAuthToken,
+  getAuthToken,
+  isValidAuthSession,
+  resolveUserFromBackend,
+} from './utils/authService';
 import { apiSearchSoundKits, apiGetMySoundKits, soundKitResponseToKit } from './utils/soundKitService';
 
 // Shared Components
@@ -125,84 +130,39 @@ export default function App() {
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | 'forgot-password' | 'reset-password'>('login');
   const [activeResetToken, setActiveResetToken] = useState<string | null>(null);
 
-  // Sync kits with backend API on mount
-  useEffect(() => {
-    apiSearchSoundKits({ page: 0, size: 20 })
-      .then((res) => {
-        if (res && res.content && res.content.length > 0) {
-          const backendKits = res.content
-            .map(soundKitResponseToKit)
-            .filter((k) => !isDemoMockKit(k));
-          setKits((prev) => {
-            const existingIds = new Set(prev.map((k) => k.id));
-            const newKits = backendKits.filter((bk) => !existingIds.has(bk.id));
-            return [...newKits, ...prev];
-          });
-        }
-      })
-      .catch(() => {
-        // Fallback to local state
-      });
-  }, []);
+  // Authentication State (validates real non-mock, non-expired JWT)
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => isValidAuthSession());
 
-  // Authentication State
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
-    try {
-      const token = localStorage.getItem('sonic_lab_token');
-      const saved = localStorage.getItem('sonic_lab_auth');
-      return Boolean(token && saved === 'true');
-    } catch {
-      return false;
-    }
-  });
-
-  // Master Sound Kits Lists (purely user-uploaded / backend kits)
+  // Master Sound Kits List (sourced from MongoDB backend)
   const [kits, setKits] = useState<Kit[]>(() => {
     try {
-      const saved = localStorage.getItem('sonic_lab_kits');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          // Filter out legacy demo kits
-          const userKits = parsed.filter((k: Kit) => !isDemoMockKit(k));
-          localStorage.setItem('sonic_lab_kits', JSON.stringify(userKits));
-          return userKits;
-        }
-      }
+      localStorage.removeItem('sonic_lab_kits');
     } catch {
       // ignore
     }
     return [];
   });
-
-  // Sync producer's kits from Spring Boot backend when logged in
-  useEffect(() => {
-    if (isLoggedIn) {
-      apiGetMySoundKits(0, 50)
-        .then((res) => {
-          if (res && res.content && res.content.length > 0) {
-            const myKits = res.content
-              .map(soundKitResponseToKit)
-              .filter((k) => !isDemoMockKit(k));
-            setKits((prev) => {
-              const existingIds = new Set(prev.map((k) => k.id));
-              const newKits = myKits.filter((bk) => !existingIds.has(bk.id));
-              return [...newKits, ...prev];
-            });
-          }
-        })
-        .catch(() => {});
-    }
-  }, [isLoggedIn]);
+  const [myKitIds, setMyKitIds] = useState<Set<string>>(() => new Set());
 
   // User Profile
   const [profile, setProfile] = useState<UserProfile>(() => {
+    if (!isValidAuthSession()) {
+      return DEFAULT_PROFILE;
+    }
     try {
       const saved = localStorage.getItem('sonic_lab_profile');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed?.name && parsed.name !== 'ALEXANDER_VOID') {
-          return parsed;
+        if (parsed && parsed.name && parsed.name !== 'ALEXANDER_VOID') {
+          const emailPrefix =
+            typeof parsed.email === 'string' && parsed.email.includes('@')
+              ? parsed.email.split('@')[0].toUpperCase().replace(/[^A-Z0-9_]/g, '_')
+              : '';
+          const sanitizedName =
+            parsed.name.includes('@') || (emailPrefix && parsed.name.toUpperCase() === emailPrefix)
+              ? 'PRODUCER'
+              : parsed.name;
+          return { ...DEFAULT_PROFILE, ...parsed, name: sanitizedName };
         }
       }
     } catch {
@@ -210,6 +170,95 @@ export default function App() {
     }
     return DEFAULT_PROFILE;
   });
+
+  // Sync catalog with backend API on mount (database is source of truth)
+  useEffect(() => {
+    let active = true;
+    apiSearchSoundKits({ page: 0, size: 50 })
+      .then((res) => {
+        if (!active) return;
+        const backendKits = (res?.content || [])
+          .map(soundKitResponseToKit)
+          .filter((k) => !isDemoMockKit(k));
+        setKits(backendKits);
+      })
+      .catch((err) => {
+        console.warn('[SONIC_LAB] Falha ao carregar SoundKits do servidor:', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Resolve real user name & producer kits from backend when logged in
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setMyKitIds(new Set());
+      return;
+    }
+
+    const token = getAuthToken();
+    if (!token || !isValidAuthSession()) {
+      setIsLoggedIn(false);
+      setProfile(DEFAULT_PROFILE);
+      return;
+    }
+
+    let active = true;
+
+    const currentEmailPrefix =
+      profile.email && profile.email.includes('@')
+        ? profile.email.split('@')[0].toUpperCase().replace(/[^A-Z0-9_]/g, '_')
+        : '';
+    const needsNameResolution =
+      !profile.name ||
+      profile.name === 'PRODUCER' ||
+      profile.name === DEFAULT_PROFILE.name ||
+      profile.name.includes('@') ||
+      (Boolean(currentEmailPrefix) && profile.name.toUpperCase() === currentEmailPrefix);
+
+    if (needsNameResolution) {
+      resolveUserFromBackend(token, profile.email).then((resolved) => {
+        if (!active) return;
+        if (resolved.name && !resolved.name.includes('@')) {
+          setProfile((prev) => ({
+            ...prev,
+            name: resolved.name || prev.name,
+            email: resolved.email || prev.email,
+            role: resolved.role || prev.role,
+          }));
+        }
+      });
+    }
+
+    apiGetMySoundKits(0, 50)
+      .then((res) => {
+        if (!active) return;
+        const myKits = (res?.content || [])
+          .map(soundKitResponseToKit)
+          .filter((k) => !isDemoMockKit(k));
+        setMyKitIds(new Set(myKits.map((k) => k.id)));
+        if (myKits.length > 0) {
+          setKits((prev) => {
+            const byId = new Map(prev.map((k) => [k.id, k]));
+            myKits.forEach((mk) => byId.set(mk.id, mk));
+            return Array.from(byId.values());
+          });
+        }
+      })
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.includes('401') || msg.includes('403') || msg.includes('não autenticada')) {
+          clearAuthToken();
+          setIsLoggedIn(false);
+          setProfile(DEFAULT_PROFILE);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isLoggedIn]);
 
   // Purchased inventory tracker
   const [purchasedKits, setPurchasedKits] = useState<Kit[]>(() => {
@@ -332,12 +381,10 @@ export default function App() {
 
   // Syncing state to local storage
   useEffect(() => {
-    localStorage.setItem('sonic_lab_kits', JSON.stringify(kits));
-  }, [kits]);
-
-  useEffect(() => {
-    localStorage.setItem('sonic_lab_profile', JSON.stringify(profile));
-  }, [profile]);
+    if (isLoggedIn) {
+      localStorage.setItem('sonic_lab_profile', JSON.stringify(profile));
+    }
+  }, [profile, isLoggedIn]);
 
   useEffect(() => {
     localStorage.setItem('sonic_lab_purchased', JSON.stringify(purchasedKits));
@@ -361,16 +408,24 @@ export default function App() {
 
   // Login handler
   const handleLoginSuccess = (userData: Partial<UserProfile> & { email?: string; token?: string }) => {
-    setProfile((prev) => ({
-      ...prev,
-      name: userData.name || prev.name,
-      role: userData.role || prev.role,
-      location: userData.location || prev.location,
-      bio: userData.bio || prev.bio,
-      avatar: userData.avatar || prev.avatar,
-      email: userData.email || prev.email,
-      token: userData.token || prev.token,
-    }));
+    const cleanIncomingName =
+      userData.name && !userData.name.includes('@') ? userData.name.trim() : '';
+
+    setProfile((prev) => {
+      const isDifferentAccount =
+        Boolean(prev.email && userData.email && prev.email.toLowerCase() !== userData.email.toLowerCase());
+      const base = isDifferentAccount || prev.name === DEFAULT_PROFILE.name ? DEFAULT_PROFILE : prev;
+      return {
+        ...base,
+        name: cleanIncomingName || (base.name && !base.name.includes('@') ? base.name : 'PRODUCER'),
+        role: userData.role || base.role,
+        location: userData.location || base.location,
+        bio: userData.bio || base.bio,
+        avatar: userData.avatar || base.avatar,
+        email: userData.email || base.email,
+        token: userData.token || base.token,
+      };
+    });
     setIsLoggedIn(true);
     triggerNotification('Logado com Êxito');
     setIsAuthModalOpen(false);
@@ -380,6 +435,7 @@ export default function App() {
   const handleLogout = () => {
     clearAuthToken();
     setIsLoggedIn(false);
+    setMyKitIds(new Set());
     setProfile(DEFAULT_PROFILE);
     localStorage.removeItem('sonic_lab_auth');
     localStorage.removeItem('sonic_lab_profile');
@@ -433,13 +489,19 @@ export default function App() {
 
   // Post / Publish Custom Sound kit
   const handlePublishNewKit = (newKit: Kit) => {
-    setKits((prev) => [newKit, ...prev]);
+    setKits((prev) => [newKit, ...prev.filter((k) => k.id !== newKit.id)]);
+    setMyKitIds((prev) => new Set(prev).add(newKit.id));
     triggerNotification(`MARCA REGISTRADA: Published "${newKit.title}" securely to active seller catalog.`);
   };
 
   // Delete / deactivate custom sound kit
   const handleDeleteKit = (kitId: string) => {
     setKits((prev) => prev.filter((k) => k.id !== kitId));
+    setMyKitIds((prev) => {
+      const next = new Set(prev);
+      next.delete(kitId);
+      return next;
+    });
     triggerNotification('SoundKit removido com sucesso da listagem.');
   };
 
@@ -480,7 +542,12 @@ export default function App() {
 
   // Sounds published by the current active profile
   const creatorPublishedKits = kits.filter(
-    (k) => k.creator && profile.name && k.creator.toUpperCase() === profile.name.toUpperCase()
+    (k) =>
+      myKitIds.has(k.id) ||
+      (Boolean(k.creator) &&
+        Boolean(profile.name) &&
+        profile.name !== 'PRODUCER' &&
+        k.creator.toUpperCase() === profile.name.toUpperCase())
   );
 
   return (
