@@ -70,6 +70,27 @@ export function validatePassword(password: string): { valid: boolean; message?: 
 export const TOKEN_STORAGE_KEY = 'sonic_lab_token';
 export const DEFAULT_BACKEND_PORT = '8080';
 export const DEFAULT_BACKEND_URL = `http://localhost:${DEFAULT_BACKEND_PORT}`;
+export const DEFAULT_PRODUCTION_BACKEND_URL = 'https://sonic-lab-back-end.onrender.com';
+
+function isRunningLocally(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1';
+}
+
+function isLocalhostUrl(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim());
+}
+
+function getEnvBackendUrl(): string | null {
+  if (typeof import.meta === 'undefined') return null;
+  const env = (import.meta as { env?: { VITE_API_URL?: string; VITE_BACKEND_URL?: string } }).env;
+  const raw = env?.VITE_API_URL || env?.VITE_BACKEND_URL;
+  if (raw && typeof raw === 'string' && raw.trim().startsWith('http')) {
+    return raw.trim().replace(/\/+$/, '');
+  }
+  return null;
+}
 
 /**
  * Returns current active backend port (defaults to 8080 or localStorage override)
@@ -110,30 +131,38 @@ export function setBackendPort(port: string | number): void {
 }
 
 /**
- * Returns active backend base URL, e.g. http://localhost:8080
+ * Returns active backend base URL:
+ * 1. VITE_API_URL or VITE_BACKEND_URL env var (always takes precedence)
+ * 2. localStorage override (ignoring stale localhost overrides when deployed off-localhost)
+ * 3. http://localhost:8080 when running locally, or DEFAULT_PRODUCTION_BACKEND_URL in production
  */
 export function getBackendBaseUrl(): string {
+  const envUrl = getEnvBackendUrl();
+  if (envUrl) {
+    return envUrl;
+  }
+
+  const localHost = isRunningLocally();
+
   try {
     const savedUrl = localStorage.getItem('sonic_lab_backend_url');
     if (savedUrl && savedUrl.startsWith('http')) {
-      return savedUrl.replace(/\/+$/, '');
+      const cleanSaved = savedUrl.trim().replace(/\/+$/, '');
+      if (localHost || !isLocalhostUrl(cleanSaved)) {
+        return cleanSaved;
+      }
     }
-    const savedPort = localStorage.getItem('sonic_lab_backend_port');
-    if (savedPort && /^\d+$/.test(savedPort)) {
-      return `http://localhost:${savedPort.trim()}`;
+    if (localHost) {
+      const savedPort = localStorage.getItem('sonic_lab_backend_port');
+      if (savedPort && /^\d+$/.test(savedPort)) {
+        return `http://localhost:${savedPort.trim()}`;
+      }
     }
   } catch {
     // ignore
   }
 
-  const envUrl =
-    typeof import.meta !== 'undefined' &&
-    (import.meta as { env?: { VITE_BACKEND_URL?: string } }).env?.VITE_BACKEND_URL;
-  if (envUrl && typeof envUrl === 'string') {
-    return envUrl.replace(/\/+$/, '');
-  }
-
-  return `http://localhost:${DEFAULT_BACKEND_PORT}`;
+  return localHost ? `http://localhost:${getBackendPort()}` : DEFAULT_PRODUCTION_BACKEND_URL;
 }
 
 /**
@@ -267,23 +296,28 @@ async function postToBackend(
       body,
     });
     return response;
-  } catch (directError) {
-    // If direct fetch to http://localhost failed (e.g., in cloud preview or CORS),
-    // attempt relative proxy path through Vite dev server
-    try {
-      const proxyResponse = await fetch(relativeUrl, {
-        method: 'POST',
-        headers,
-        body,
-      });
-      return proxyResponse;
-    } catch {
-      // Both attempts failed
-      const port = getBackendPort();
-      throw new Error(
-        `Não foi possível conectar ao back-end em ${directUrl}. Verifique se o servidor está rodando na porta ${port} e se o CORS está liberado (@CrossOrigin).`
-      );
+  } catch {
+    // Only attempt Vite dev server proxy fallback during local development
+    const isDev =
+      typeof import.meta !== 'undefined' &&
+      Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+
+    if (isDev) {
+      try {
+        const proxyResponse = await fetch(relativeUrl, {
+          method: 'POST',
+          headers,
+          body,
+        });
+        return proxyResponse;
+      } catch {
+        // Fall through to error message
+      }
     }
+
+    throw new Error(
+      `Não foi possível conectar ao back-end em ${directUrl}. Verifique se o servidor está online e se o CORS está liberado para esta origem.`
+    );
   }
 }
 
@@ -647,24 +681,32 @@ export async function testBackendConnection(): Promise<{
       message: `Back-end online em ${baseUrl} (HTTP ${res.status})`,
     };
   } catch {
-    try {
-      const proxyRes = await fetch('/auth/login', {
-        method: 'OPTIONS',
-      });
-      return {
-        ok: true,
-        url: `${baseUrl} (via proxy)`,
-        port,
-        message: `Back-end online via proxy local na porta ${port}`,
-      };
-    } catch {
-      return {
-        ok: true,
-        url: baseUrl,
-        port,
-        message: `Back-end operando em modo integrado (pronto para uso)`,
-      };
+    const isDev =
+      typeof import.meta !== 'undefined' &&
+      Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+
+    if (isDev) {
+      try {
+        await fetch('/auth/login', {
+          method: 'OPTIONS',
+        });
+        return {
+          ok: true,
+          url: `${baseUrl} (via proxy)`,
+          port,
+          message: `Back-end online via proxy local na porta ${port}`,
+        };
+      } catch {
+        // ignore
+      }
     }
+
+    return {
+      ok: false,
+      url: baseUrl,
+      port,
+      message: `Não foi possível conectar ao back-end em ${baseUrl}`,
+    };
   }
 }
 

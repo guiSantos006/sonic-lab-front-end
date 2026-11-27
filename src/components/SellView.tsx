@@ -227,11 +227,11 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
   const [uploadProgressStep, setUploadProgressStep] = useState<string | null>(null);
 
   // Backend connectivity status
-  const [backendStatus, setBackendStatus] = useState<{ online: boolean; checked: boolean; url: string }>({
+  const [backendStatus, setBackendStatus] = useState<{ online: boolean; checked: boolean; url: string }>(() => ({
     online: false,
     checked: false,
-    url: 'http://localhost:8080',
-  });
+    url: getBackendBaseUrl(),
+  }));
   const [isCheckingBackend, setIsCheckingBackend] = useState(false);
 
   const [dragOver, setDragOver] = useState(false);
@@ -254,7 +254,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
       const res = await apiCheckBackendStatus();
       setBackendStatus({ online: res.online, checked: true, url: res.url });
     } catch {
-      setBackendStatus({ online: false, checked: true, url: 'http://localhost:8080' });
+      setBackendStatus({ online: false, checked: true, url: getBackendBaseUrl() });
     } finally {
       setIsCheckingBackend(false);
     }

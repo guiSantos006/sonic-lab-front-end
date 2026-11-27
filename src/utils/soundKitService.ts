@@ -285,13 +285,20 @@ async function resilientFetch(subPath: string, init?: RequestInit): Promise<Resp
     const response = await fetch(directUrl, mergedInit);
     return response;
   } catch (directErr) {
-    // Direct call failed, attempt Vite proxy
-    try {
-      const proxyResponse = await fetch(relativeUrl, mergedInit);
-      return proxyResponse;
-    } catch {
-      throw directErr;
+    // Only attempt Vite dev proxy fallback in local dev mode
+    const isDev =
+      typeof import.meta !== 'undefined' &&
+      Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+
+    if (isDev) {
+      try {
+        const proxyResponse = await fetch(relativeUrl, mergedInit);
+        return proxyResponse;
+      } catch {
+        throw directErr;
+      }
     }
+    throw directErr;
   }
 }
 
@@ -783,7 +790,7 @@ export async function apiCheckBackendStatus(): Promise<{ online: boolean; port: 
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2000);
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
     const res = await fetch(`${baseUrl}/soundkits/tags`, {
       method: 'GET',
       signal: controller.signal,
@@ -791,19 +798,26 @@ export async function apiCheckBackendStatus(): Promise<{ online: boolean; port: 
     clearTimeout(timeoutId);
     return { online: res.ok, port, url: baseUrl };
   } catch {
-    // Try proxy fallback check
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1500);
-      const res = await fetch('/soundkits/tags', {
-        method: 'GET',
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      return { online: res.ok, port, url: `${baseUrl} (via proxy)` };
-    } catch {
-      return { online: false, port, url: baseUrl };
+    const isDev =
+      typeof import.meta !== 'undefined' &&
+      Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+
+    if (isDev) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 2000);
+        const res = await fetch('/soundkits/tags', {
+          method: 'GET',
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+        return { online: res.ok, port, url: `${baseUrl} (via proxy)` };
+      } catch {
+        // ignore
+      }
     }
+
+    return { online: false, port, url: baseUrl };
   }
 }
 
