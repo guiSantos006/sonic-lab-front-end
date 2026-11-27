@@ -14,6 +14,7 @@ import {
   clearAuthToken,
   getAuthToken,
   isValidAuthSession,
+  rememberUserName,
   resolveUserFromBackend,
 } from './utils/authService';
 import { apiSearchSoundKits, apiGetMySoundKits, soundKitResponseToKit } from './utils/soundKitService';
@@ -154,14 +155,7 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.name && parsed.name !== 'ALEXANDER_VOID') {
-          const emailPrefix =
-            typeof parsed.email === 'string' && parsed.email.includes('@')
-              ? parsed.email.split('@')[0].toUpperCase().replace(/[^A-Z0-9_]/g, '_')
-              : '';
-          const sanitizedName =
-            parsed.name.includes('@') || (emailPrefix && parsed.name.toUpperCase() === emailPrefix)
-              ? 'PRODUCER'
-              : parsed.name;
+          const sanitizedName = parsed.name.includes('@') ? 'PRODUCER' : parsed.name;
           return { ...DEFAULT_PROFILE, ...parsed, name: sanitizedName };
         }
       }
@@ -206,16 +200,11 @@ export default function App() {
 
     let active = true;
 
-    const currentEmailPrefix =
-      profile.email && profile.email.includes('@')
-        ? profile.email.split('@')[0].toUpperCase().replace(/[^A-Z0-9_]/g, '_')
-        : '';
     const needsNameResolution =
       !profile.name ||
       profile.name === 'PRODUCER' ||
       profile.name === DEFAULT_PROFILE.name ||
-      profile.name.includes('@') ||
-      (Boolean(currentEmailPrefix) && profile.name.toUpperCase() === currentEmailPrefix);
+      profile.name.includes('@');
 
     if (needsNameResolution) {
       resolveUserFromBackend(token, profile.email).then((resolved) => {
@@ -244,6 +233,27 @@ export default function App() {
             myKits.forEach((mk) => byId.set(mk.id, mk));
             return Array.from(byId.values());
           });
+
+          const knownCreatorFromKits = myKits.find(
+            (mk) =>
+              mk.creator &&
+              !mk.creator.includes('@') &&
+              mk.creator.toUpperCase() !== 'PRODUCER' &&
+              mk.creator.toUpperCase() !== 'PRODUTOR'
+          )?.creator;
+
+          if (knownCreatorFromKits) {
+            setProfile((prev) => {
+              const isGeneric =
+                !prev.name ||
+                prev.name === 'PRODUCER' ||
+                prev.name === DEFAULT_PROFILE.name ||
+                prev.name.includes('@');
+              if (!isGeneric) return prev;
+              if (prev.email) rememberUserName(prev.email, knownCreatorFromKits);
+              return { ...prev, name: knownCreatorFromKits };
+            });
+          }
         }
       })
       .catch((err) => {
@@ -491,6 +501,16 @@ export default function App() {
   const handlePublishNewKit = (newKit: Kit) => {
     setKits((prev) => [newKit, ...prev.filter((k) => k.id !== newKit.id)]);
     setMyKitIds((prev) => new Set(prev).add(newKit.id));
+    if (
+      newKit.creator &&
+      !newKit.creator.includes('@') &&
+      newKit.creator.toUpperCase() !== 'PRODUCER' &&
+      newKit.creator.toUpperCase() !== 'PRODUTOR' &&
+      (profile.name === 'PRODUCER' || !profile.name)
+    ) {
+      if (profile.email) rememberUserName(profile.email, newKit.creator);
+      setProfile((prev) => ({ ...prev, name: newKit.creator }));
+    }
     triggerNotification(`MARCA REGISTRADA: Published "${newKit.title}" securely to active seller catalog.`);
   };
 
@@ -700,7 +720,12 @@ export default function App() {
                     profile={profile}
                     purchasedKits={purchasedKits}
                     creatorKits={creatorPublishedKits}
-                    onUpdateProfile={(updated) => setProfile(updated)}
+                    onUpdateProfile={(updated) => {
+                      if (updated.name && !updated.name.includes('@') && (updated.email || profile.email)) {
+                        rememberUserName(updated.email || profile.email || '', updated.name);
+                      }
+                      setProfile((prev) => ({ ...prev, ...updated }));
+                    }}
                     onSelectKit={handleSelectKitDetails}
                     onShowNotification={triggerNotification}
                     onDeleteKit={handleDeleteKit}

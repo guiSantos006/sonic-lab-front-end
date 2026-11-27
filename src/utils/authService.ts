@@ -326,7 +326,7 @@ async function postToBackend(
 
 const KNOWN_NAMES_KEY = 'sonic_lab_known_names';
 
-function rememberUserName(email: string, name: string): void {
+export function rememberUserName(email: string, name: string): void {
   if (!email || !name || name.includes('@')) return;
   try {
     const raw = localStorage.getItem(KNOWN_NAMES_KEY);
@@ -446,75 +446,79 @@ export async function resolveUserFromBackend(
     typeof import.meta !== 'undefined' &&
     Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
 
-  const authEndpoints = ['/auth/me', '/users/me'];
-  for (const endpoint of authEndpoints) {
+  const fetchJson = async (endpoint: string) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
       const res = await fetch(`${baseUrl}${endpoint}`, {
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${token}`,
         },
         signal: controller.signal,
-      }).catch(() => (isDev ? fetch(endpoint, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } }) : null));
-      clearTimeout(timeoutId);
-
+      }).catch(() =>
+        isDev
+          ? fetch(endpoint, {
+              headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+            })
+          : null
+      );
       if (res && res.ok) {
-        const me = await res.json();
-        const nameFromMe = extractNameFromObject(me);
-        if (nameFromMe) {
-          resolvedName = nameFromMe;
-          if (typeof me?.email === 'string') {
-            rememberUserName(me.email, nameFromMe);
-          } else if (resolvedEmail) {
-            rememberUserName(resolvedEmail, nameFromMe);
-          }
-          return {
-            name: resolvedName,
-            email: (typeof me?.email === 'string' && me.email) || resolvedEmail,
-            role: (typeof me?.role === 'string' && me.role) || resolvedRole,
-          };
-        }
-      }
-    } catch {
-      // ignore and try next fallback
-    }
-  }
-
-  // Fallback to /teste/users lookup by email if available on backend
-  if (resolvedEmail) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-      const res = await fetch(`${baseUrl}/teste/users`, {
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        signal: controller.signal,
-      }).catch(() => (isDev ? fetch('/teste/users', { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } }) : null));
-      clearTimeout(timeoutId);
-
-      if (res && res.ok) {
-        const users: UserResponse[] = await res.json();
-        if (Array.isArray(users)) {
-          const matched = users.find(
-            (u) => typeof u?.email === 'string' && u.email.toLowerCase().trim() === resolvedEmail.toLowerCase().trim()
-          );
-          if (matched?.name && !matched.name.includes('@')) {
-            resolvedName = matched.name.trim();
-            rememberUserName(resolvedEmail, resolvedName);
-            return {
-              name: resolvedName,
-              email: matched.email || resolvedEmail,
-              role: matched.role || resolvedRole,
-            };
-          }
-        }
+        return await res.json();
       }
     } catch {
       // ignore
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    return null;
+  };
+
+  const [meResult, usersResult] = await Promise.all([
+    fetchJson('/auth/me'),
+    resolvedEmail ? fetchJson('/teste/users') : Promise.resolve(null),
+  ]);
+
+  if (meResult && typeof meResult === 'object') {
+    const nameFromMe = extractNameFromObject(meResult as Record<string, unknown>);
+    if (nameFromMe) {
+      resolvedName = nameFromMe;
+      const meEmail =
+        (typeof (meResult as Record<string, unknown>).email === 'string' &&
+          ((meResult as Record<string, unknown>).email as string)) ||
+        resolvedEmail;
+      if (meEmail) rememberUserName(meEmail, nameFromMe);
+      return {
+        name: resolvedName,
+        email: meEmail,
+        role:
+          (typeof (meResult as Record<string, unknown>).role === 'string' &&
+            ((meResult as Record<string, unknown>).role as string)) ||
+          resolvedRole,
+      };
+    }
+  }
+
+  if (resolvedEmail && usersResult) {
+    const usersList: UserResponse[] = Array.isArray(usersResult)
+      ? usersResult
+      : Array.isArray((usersResult as { content?: UserResponse[] }).content)
+      ? (usersResult as { content: UserResponse[] }).content
+      : [];
+
+    const matched = usersList.find(
+      (u) =>
+        typeof u?.email === 'string' &&
+        u.email.toLowerCase().trim() === resolvedEmail.toLowerCase().trim()
+    );
+    if (matched?.name && !matched.name.includes('@')) {
+      resolvedName = matched.name.trim();
+      rememberUserName(resolvedEmail, resolvedName);
+      return {
+        name: resolvedName,
+        email: matched.email || resolvedEmail,
+        role: matched.role || resolvedRole,
+      };
     }
   }
 

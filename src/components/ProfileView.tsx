@@ -3,6 +3,7 @@ import { Download, Edit3, Save, CheckCircle, Sliders, ExternalLink, ShieldCheck,
 import React, { useState, useRef, useEffect } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { apiDeleteSoundKit } from '../utils/soundKitService';
+import { rememberUserName } from '../utils/authService';
 
 interface ProfileViewProps {
   profile: UserProfile;
@@ -129,8 +130,13 @@ export default function ProfileView({
       onShowNotification('Preencha o campo de nome de exibição.');
       return;
     }
+    const cleanName = username.trim().toUpperCase().replace(/\s+/g, '_');
+    if (profile.email) {
+      rememberUserName(profile.email, cleanName);
+    }
     onUpdateProfile({
-      name: username.toUpperCase().replace(/\s+/g, '_'),
+      ...profile,
+      name: cleanName,
       role: profile.role,
       location: location.toUpperCase(),
       bio: bio,
