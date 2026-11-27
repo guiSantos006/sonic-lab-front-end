@@ -53,21 +53,12 @@ interface SellViewProps {
 
 export default function SellView({ onPublish, onNavigate, creatorName, isLoggedIn = false }: SellViewProps) {
   // Form fields state
-  const isGenericCreator = !creatorName || creatorName === 'PRODUCER' || creatorName === 'PRODUTOR' || creatorName.includes('@');
-  const [producerName, setProducerName] = useState(isGenericCreator ? '' : creatorName);
-  const [hasEditedProducerName, setHasEditedProducerName] = useState(false);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<'drum_kit' | 'sample_pack' | 'preset_bank' | 'midi_kit'>('drum_kit');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState<string[]>(['TECHNO', 'ANALOG']);
   const [customTagInput, setCustomTagInput] = useState('');
-
-  useEffect(() => {
-    if (!hasEditedProducerName && creatorName && creatorName !== 'PRODUCER' && creatorName !== 'PRODUTOR' && !creatorName.includes('@')) {
-      setProducerName(creatorName);
-    }
-  }, [creatorName, hasEditedProducerName]);
 
   // Contents Breakdown State
   const [breakdownItems, setBreakdownItems] = useState<{ id: string; name: string; count: number | string }[]>([
@@ -412,8 +403,8 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
       return;
     }
 
-    if (!title.trim() || !price || !description.trim() || !producerName.trim()) {
-      setFormError('Preencha os campos obrigatórios: Nome do Produtor, Título, Preço e Descrição.');
+    if (!title.trim() || !price || !description.trim()) {
+      setFormError('Preencha os campos obrigatórios: Título, Preço e Descrição.');
       return;
     }
 
@@ -477,7 +468,8 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
       // 4. Create SoundKit in Backend MongoDB
       setUploadProgressStep('4/4: Salvando registro do SoundKit no banco (/soundkits)...');
       const backendType = categoryToBackendType(category);
-      const safeCreator = producerName.trim().toUpperCase();
+      const safeCreator =
+        creatorName && !creatorName.includes('@') ? creatorName.trim().toUpperCase() : 'PRODUCER';
 
       const createdResponse = await apiCreateSoundKit({
         title: title.trim(),
@@ -659,25 +651,6 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                 placeholder="e.g. TR-808 Analog Stems"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 text-black dark:text-white focus:border-black dark:focus:border-white p-3 font-sans text-sm transition-colors outline-none focus:ring-0"
-              />
-            </div>
-
-            {/* Producer / Creator Name */}
-            <div className="space-y-2">
-              <label className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400" htmlFor="producer_name">
-                Producer / Creator Name
-              </label>
-              <input
-                required
-                id="producer_name"
-                type="text"
-                placeholder="Seu nome de produtor (ex: GUI, SANTOS)"
-                value={producerName}
-                onChange={(e) => {
-                  setHasEditedProducerName(true);
-                  setProducerName(e.target.value);
-                }}
                 className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 text-black dark:text-white focus:border-black dark:focus:border-white p-3 font-sans text-sm transition-colors outline-none focus:ring-0"
               />
             </div>
