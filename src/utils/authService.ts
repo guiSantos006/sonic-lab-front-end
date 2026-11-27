@@ -338,18 +338,6 @@ export function rememberUserName(email: string, name: string): void {
   }
 }
 
-function getRememberedUserName(email?: string): string | undefined {
-  if (!email) return undefined;
-  try {
-    const raw = localStorage.getItem(KNOWN_NAMES_KEY);
-    if (!raw) return undefined;
-    const map: Record<string, string> = JSON.parse(raw);
-    return map[email.toLowerCase().trim()];
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Validates whether a token looks like a real, non-mock, non-expired JWT.
  */
@@ -412,121 +400,60 @@ function extractNameFromObject(obj: Record<string, unknown> | null | undefined):
       return val.trim();
     }
   }
-  if (typeof obj.sub === 'string' && obj.sub.trim() && !obj.sub.includes('@')) {
-    return obj.sub.trim();
-  }
   return undefined;
 }
 
 /**
- * Tries to resolve the authenticated user's real name and role from the backend
- * when the login JWT only contains email/sub.
+ * Resolves the authenticated user's profile from the backend.
  */
 export async function resolveUserFromBackend(
   token: string,
-  emailHint?: string
+  _emailHint?: string
 ): Promise<{ name?: string; email?: string; role?: string }> {
-  const jwtData = parseJwtPayload(token);
-  const resolvedEmail =
-    (typeof jwtData?.email === 'string' && jwtData.email) ||
-    (typeof jwtData?.sub === 'string' && jwtData.sub.includes('@') ? jwtData.sub : undefined) ||
-    emailHint;
-
-  let resolvedName = extractNameFromObject(jwtData);
-  let resolvedRole =
-    (typeof jwtData?.role === 'string' && jwtData.role) ||
-    (Array.isArray(jwtData?.roles) ? jwtData.roles.join(', ') : undefined);
-
-  if (resolvedName) {
-    return { name: resolvedName, email: resolvedEmail, role: resolvedRole };
-  }
-
   const baseUrl = getBackendBaseUrl();
   const isDev =
     typeof import.meta !== 'undefined' &&
     Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
 
-  const fetchJson = async (endpoint: string) => {
+  const fetchProfile = async (url: string): Promise<Response> => {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch(`${baseUrl}${endpoint}`, {
+      return await fetch(url, {
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${token}`,
         },
         signal: controller.signal,
-      }).catch(() =>
-        isDev
-          ? fetch(endpoint, {
-              headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-            })
-          : null
-      );
-      if (res && res.ok) {
-        return await res.json();
-      }
-    } catch {
-      // ignore
+      });
     } finally {
       clearTimeout(timeoutId);
     }
-    return null;
   };
 
-  const [meResult, usersResult] = await Promise.all([
-    fetchJson('/auth/me'),
-    resolvedEmail ? fetchJson('/teste/users') : Promise.resolve(null),
-  ]);
-
-  if (meResult && typeof meResult === 'object') {
-    const nameFromMe = extractNameFromObject(meResult as Record<string, unknown>);
-    if (nameFromMe) {
-      resolvedName = nameFromMe;
-      const meEmail =
-        (typeof (meResult as Record<string, unknown>).email === 'string' &&
-          ((meResult as Record<string, unknown>).email as string)) ||
-        resolvedEmail;
-      if (meEmail) rememberUserName(meEmail, nameFromMe);
-      return {
-        name: resolvedName,
-        email: meEmail,
-        role:
-          (typeof (meResult as Record<string, unknown>).role === 'string' &&
-            ((meResult as Record<string, unknown>).role as string)) ||
-          resolvedRole,
-      };
+  let response: Response;
+  try {
+    response = await fetchProfile(`${baseUrl}/users/me`);
+    if (!response.ok) {
+      throw new Error(`Falha ao carregar o perfil do usuário (${response.status}).`);
+    }
+  } catch (error) {
+    if (!isDev) throw error;
+    response = await fetchProfile('/users/me');
+    if (!response.ok) {
+      throw new Error(`Falha ao carregar o perfil do usuário (${response.status}).`);
     }
   }
 
-  if (resolvedEmail && usersResult) {
-    const usersList: UserResponse[] = Array.isArray(usersResult)
-      ? usersResult
-      : Array.isArray((usersResult as { content?: UserResponse[] }).content)
-      ? (usersResult as { content: UserResponse[] }).content
-      : [];
-
-    const matched = usersList.find(
-      (u) =>
-        typeof u?.email === 'string' &&
-        u.email.toLowerCase().trim() === resolvedEmail.toLowerCase().trim()
-    );
-    if (matched?.name && !matched.name.includes('@')) {
-      resolvedName = matched.name.trim();
-      rememberUserName(resolvedEmail, resolvedName);
-      return {
-        name: resolvedName,
-        email: matched.email || resolvedEmail,
-        role: matched.role || resolvedRole,
-      };
-    }
+  const profile: unknown = await response.json();
+  if (typeof profile !== 'object' || profile === null) {
+    throw new Error('O servidor retornou um perfil de usuário inválido.');
   }
-
-  const remembered = getRememberedUserName(resolvedEmail);
+  const profileData = profile as Record<string, unknown>;
   return {
-    name: resolvedName || remembered,
-    email: resolvedEmail,
-    role: resolvedRole,
+    name: extractNameFromObject(profileData),
+    email: typeof profileData.email === 'string' ? profileData.email : undefined,
+    role: typeof profileData.role === 'string' ? profileData.role : undefined,
   };
 }
 
@@ -648,19 +575,23 @@ export async function apiLogin(payload: LoginRequest): Promise<LoginResponse> {
   let resolvedEmail =
     (typeof data.email === 'string' && data.email) ||
     (nestedUser && typeof nestedUser.email === 'string' && nestedUser.email) ||
+    (nestedData && typeof nestedData.email === 'string' && nestedData.email) ||
     cleanEmail;
   let resolvedRole =
     (typeof data.role === 'string' && data.role) ||
     (nestedUser && typeof nestedUser.role === 'string' && nestedUser.role) ||
+    (nestedData && typeof nestedData.role === 'string' && nestedData.role) ||
     undefined;
 
   if (!resolvedName) {
-    const backendResolved = await resolveUserFromBackend(token, resolvedEmail);
-    resolvedName = backendResolved.name;
-    resolvedEmail = backendResolved.email || resolvedEmail;
-    resolvedRole = resolvedRole || backendResolved.role;
-  } else {
-    rememberUserName(resolvedEmail, resolvedName);
+    try {
+      const backendResolved = await resolveUserFromBackend(token, resolvedEmail);
+      resolvedName = backendResolved.name;
+      resolvedEmail = backendResolved.email || resolvedEmail;
+      resolvedRole = resolvedRole || backendResolved.role;
+    } catch (error) {
+      console.warn('[SONIC_LAB] Falha ao resolver perfil após o login:', error);
+    }
   }
 
   return {

@@ -301,7 +301,7 @@ export default function Navbar({
                 onClick={() => handleNavClick('profile')}
                 className="w-full text-left py-2 px-1 text-neutral-700 dark:text-neutral-300 hover:text-primary flex items-center justify-between"
               >
-                <span>Meu Perfil ({userName || 'Produtor'})</span>
+                <span>{t.nav.profile} ({userName || t.nav.producer})</span>
                 <User className="w-3.5 h-3.5 text-neutral-400" />
               </button>
               {onLogout && (

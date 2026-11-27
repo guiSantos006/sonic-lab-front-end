@@ -154,8 +154,14 @@ export default function App() {
       const saved = localStorage.getItem('sonic_lab_profile');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.name && parsed.name !== 'ALEXANDER_VOID') {
-          const sanitizedName = parsed.name.includes('@') ? 'PRODUCER' : parsed.name;
+        if (parsed && parsed.name !== 'ALEXANDER_VOID') {
+          const sanitizedName =
+            typeof parsed.name !== 'string' ||
+            !parsed.name ||
+            parsed.name.includes('@') ||
+            parsed.name === 'PRODUCER'
+              ? ''
+              : parsed.name;
           return { ...DEFAULT_PROFILE, ...parsed, name: sanitizedName };
         }
       }
@@ -427,7 +433,7 @@ export default function App() {
       const base = isDifferentAccount || prev.name === DEFAULT_PROFILE.name ? DEFAULT_PROFILE : prev;
       return {
         ...base,
-        name: cleanIncomingName || (base.name && !base.name.includes('@') ? base.name : 'PRODUCER'),
+        name: cleanIncomingName || (base.name && !base.name.includes('@') && base.name !== 'PRODUCER' ? base.name : ''),
         role: userData.role || base.role,
         location: userData.location || base.location,
         bio: userData.bio || base.bio,

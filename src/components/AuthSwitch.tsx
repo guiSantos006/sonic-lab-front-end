@@ -261,17 +261,7 @@ export default function AuthSwitch({
 
       const authToken = loginRes?.token;
       const jwtData = authToken ? parseJwtPayload(authToken) : null;
-
-      const pickCleanName = (val: unknown): string =>
-        typeof val === 'string' && val.trim() && !val.includes('@') ? val.trim() : '';
-
-      const formattedName =
-        pickCleanName(loginRes?.name) ||
-        pickCleanName(jwtData?.name) ||
-        pickCleanName(jwtData?.username) ||
-        pickCleanName(jwtData?.fullName) ||
-        pickCleanName(jwtData?.sub) ||
-        'PRODUCER';
+      const name = loginRes?.name || '';
 
       const formattedRole =
         loginRes?.role ||
@@ -289,7 +279,7 @@ export default function AuthSwitch({
       setTimeout(() => {
         setLoginLoading(false);
         onLoginSuccess({
-          name: formattedName,
+          name,
           role: formattedRole,
           email: resolvedEmail,
           token: authToken,
