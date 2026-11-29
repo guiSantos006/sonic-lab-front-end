@@ -103,7 +103,7 @@ export default function HomeView({
             texts={HERO_PHRASES}
             morphTime={1.5}
             cooldownTime={0.8}
-            className="h-10 sm:h-16 md:h-20 w-full max-w-[900px] whitespace-nowrap text-[clamp(1.125rem,6.3vw,4.5rem)] text-neutral-500 dark:text-neutral-400 font-extrabold tracking-tighter uppercase text-center"
+            className="h-12 sm:h-16 md:h-20 w-full max-w-[900px] whitespace-nowrap text-[clamp(1.75rem,8.5vw,4.5rem)] text-neutral-500 dark:text-neutral-400 font-extrabold tracking-tighter uppercase text-center"
           />
         </h1>
         <p className="font-sans text-sm sm:text-base md:text-lg text-neutral-500 dark:text-neutral-400 max-w-[600px] mb-8 sm:mb-10 leading-relaxed font-normal px-2">
