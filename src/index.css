@@ -93,6 +93,40 @@ body {
   color: var(--color-on-background);
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+button,
+input,
+textarea,
+select {
+  min-width: 0;
+  touch-action: manipulation;
+}
+
 /* ==========================================================================
    Parallax Component Styles (Exact Osmo Parallax Image Layers Specification)
    ========================================================================== */

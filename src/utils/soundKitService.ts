@@ -13,7 +13,6 @@
  */
 
 import { Kit } from '../types';
-import { INITIAL_KITS } from '../data';
 import { getBackendBaseUrl, getAuthToken, getBackendPort } from './authService';
 import JSZip from 'jszip';
 
@@ -155,8 +154,20 @@ export function soundKitResponseToKit(item: SoundKitResponse): Kit {
   };
 
   const category = typeMap[item.type] || 'drum_kit';
-  const resolvedCover = resolveAssetUrl(item.coverUrl) || 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&q=80&w=400';
+  const resolvedCover = resolveAssetUrl(item.coverUrl);
   const resolvedAudioUrl = item.audioDemo?.url ? resolveAssetUrl(item.audioDemo.url) : undefined;
+  const findSpecification = (...names: string[]): string | undefined => {
+    if (!item.specifications) return undefined;
+    const entries = Object.entries(item.specifications);
+    for (const name of names) {
+      const match = entries.find(([key]) => key.toLowerCase() === name.toLowerCase());
+      if (match?.[1]?.trim()) return match[1].trim();
+    }
+    return undefined;
+  };
+  const parsedFileCount = parseInt(findSpecification('fileCount', 'file_count', 'files') || '', 10);
+  const parsedBpm = parseFloat(findSpecification('bpm') || '');
+  const parsedKey = findSpecification('key', 'musicalKey', 'musical_key');
 
   // Resolve kit contents strictly according to the specific sound kit's own data
   let resolvedContents: Record<string, number | string> | undefined = item.contents;
@@ -169,51 +180,6 @@ export function soundKitResponseToKit(item: SoundKitResponse): Kit {
       }
     } catch {
       // ignore
-    }
-  }
-
-  // Check matching kit in initial catalog
-  if (!resolvedContents) {
-    const matched = INITIAL_KITS.find(
-      (k) => k.id === item.id || k.title.toLowerCase().trim() === item.title.toLowerCase().trim()
-    );
-    if (matched?.contents) {
-      resolvedContents = matched.contents;
-    }
-  }
-
-  // Dynamic, authentic breakdown based on kit specifications & category if not explicitly set
-  if (!resolvedContents) {
-    const count = item.specifications?.fileCount ? parseInt(item.specifications.fileCount, 10) : 100;
-    if (category === 'preset_bank') {
-      resolvedContents = {
-        'Main Presets (.fxp)': Math.round(count * 0.55),
-        'Lead & Pluck Presets': Math.round(count * 0.25),
-        'Dystopian / Sub Basses': Math.round(count * 0.15),
-        'Custom Wavetables': Math.max(5, Math.round(count * 0.05)),
-      };
-    } else if (category === 'midi_kit') {
-      resolvedContents = {
-        'Melody Progressions': Math.round(count * 0.4),
-        'Chord Progressions': Math.round(count * 0.35),
-        'Bassline MIDIs': Math.round(count * 0.15),
-        'Hi-Hat & Drum MIDIs': Math.round(count * 0.1),
-      };
-    } else if (category === 'sample_pack') {
-      resolvedContents = {
-        'Melody Loops & Stems': Math.round(count * 0.35),
-        'Drum & Percussion Loops': Math.round(count * 0.3),
-        'One-Shots & Chops': Math.round(count * 0.2),
-        'Ambient Textures & FX': Math.round(count * 0.15),
-      };
-    } else {
-      resolvedContents = {
-        'Kicks': Math.round(count * 0.25),
-        'Snares / Claps': Math.round(count * 0.22),
-        'Hi-Hats': Math.round(count * 0.28),
-        'Percussion & Metallic Loops': Math.round(count * 0.15),
-        'Sub 808s': Math.max(5, Math.round(count * 0.1)),
-      };
     }
   }
 
@@ -242,9 +208,11 @@ export function soundKitResponseToKit(item: SoundKitResponse): Kit {
     tags: item.tags || [],
     specifications: item.specifications,
     contents: resolvedContents,
-    fileCount: item.specifications?.fileCount ? parseInt(item.specifications.fileCount, 10) : undefined,
-    fileSize: item.specifications?.fileSize,
-    sampleRate: item.specifications?.sampleRate || '24-Bit / 44.1kHz',
+    fileCount: Number.isFinite(parsedFileCount) ? parsedFileCount : undefined,
+    fileSize: findSpecification('fileSize', 'file_size', 'size'),
+    sampleRate: findSpecification('sampleRate', 'sample_rate', 'format'),
+    bpm: Number.isFinite(parsedBpm) ? parsedBpm : undefined,
+    key: parsedKey,
     royaltyFree: true,
     createdAt: item.createdAt,
   };

@@ -238,7 +238,7 @@ export default function HomeView({
                       </p>
                     </div>
                     <span className="font-mono text-[10px] border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-neutral-600 dark:text-neutral-400 whitespace-nowrap bg-neutral-50 dark:bg-neutral-900">
-                      {item.fileCount ? `${item.fileCount} Files` : '80 Files'}
+                      {item.fileCount ? `${item.fileCount} Files` : 'Drum Kit'}
                     </span>
                   </div>
                 </article>
@@ -301,6 +301,9 @@ export default function HomeView({
               >
                 {/* Cover art bento block with vinyl sleeve */}
                 <div className="w-full md:w-2/5 aspect-square bg-neutral-100 dark:bg-neutral-800 overflow-hidden flex-shrink-0 relative border border-neutral-100 dark:border-neutral-800 rounded-xs">
+                  <span className="absolute top-2 left-2 z-30 bg-black/85 text-white px-2 py-1 font-mono text-[9px] uppercase font-bold tracking-wider">
+                    Sample Pack
+                  </span>
                   {/* Sliding Vinyl Record */}
                   <div
                     className={`absolute top-1/2 -translate-y-1/2 transition-all duration-700 ease-out z-10 ${
@@ -325,12 +328,18 @@ export default function HomeView({
                       isPlaying ? 'w-[58%]' : 'w-full group-hover:w-[70%]'
                     }`}
                   >
-                    <img
-                      alt={item.title}
-                      src={item.coverImage}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      referrerPolicy="no-referrer"
-                    />
+                    {item.coverImage ? (
+                      <img
+                        alt={item.title}
+                        src={item.coverImage}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center font-mono text-[9px] uppercase text-neutral-400">
+                        No cover
+                      </div>
+                    )}
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 dark:group-hover:bg-white/5 transition-colors" />
                   </div>
                 </div>
@@ -350,40 +359,48 @@ export default function HomeView({
 
                   <div className="flex items-center gap-4 mt-6">
                     {/* Play demo button */}
-                    <button
-                      onClick={(e) => handlePlayDemo(e, item.id)}
-                      className="w-10 h-10 rounded-full border border-black dark:border-white/40 text-black dark:text-white flex items-center justify-center hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all cursor-pointer shadow-sm flex-shrink-0 focus:outline-none"
-                    >
-                      {isPlaying ? (
-                        <Pause className="w-4 h-4 text-current filled" />
-                      ) : (
-                        <Play className="w-4 h-4 translate-x-0.5 text-current" />
-                      )}
-                    </button>
+                    {(item.audioDemo?.url || item.audioDemoUrl) ? (
+                      <button
+                        onClick={(e) => handlePlayDemo(e, item.id)}
+                        className="w-10 h-10 rounded-full border border-black dark:border-white/40 text-black dark:text-white flex items-center justify-center hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all cursor-pointer shadow-sm flex-shrink-0 focus:outline-none"
+                      >
+                        {isPlaying ? (
+                          <Pause className="w-4 h-4 text-current filled" />
+                        ) : (
+                          <Play className="w-4 h-4 translate-x-0.5 text-current" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className="font-mono text-[9px] uppercase text-neutral-400 border border-neutral-200 dark:border-neutral-800 px-2 py-2 whitespace-nowrap">
+                        No Preview
+                      </span>
+                    )}
 
                     {/* High-Fidelity Waveform Visualizer */}
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex-1 h-7 flex items-center overflow-hidden px-1 bg-neutral-100/50 dark:bg-neutral-800/40 rounded border border-neutral-200/60 dark:border-neutral-700/60"
-                    >
-                      <Waveform
-                        data={item.audioDemo?.waveformData}
-                        progress={(playProgress[item.id] || 0) / 100}
-                        isPlaying={isPlaying}
-                        onSeek={(pct) => {
-                          if (playingId !== item.id) {
-                            setPlayingId(item.id);
-                            audioPlayer.playKit(item);
-                          }
-                          audioPlayer.seekPercent(pct);
-                        }}
-                        height={24}
-                        barWidth={2.5}
-                        barGap={1.5}
-                        barsCount={44}
-                        showTimeHover={false}
-                      />
-                    </div>
+                    {(item.audioDemo?.url || item.audioDemoUrl) && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex-1 h-7 flex items-center overflow-hidden px-1 bg-neutral-100/50 dark:bg-neutral-800/40 rounded border border-neutral-200/60 dark:border-neutral-700/60"
+                      >
+                        <Waveform
+                          data={item.audioDemo?.waveformData}
+                          progress={(playProgress[item.id] || 0) / 100}
+                          isPlaying={isPlaying}
+                          onSeek={(pct) => {
+                            if (playingId !== item.id) {
+                              setPlayingId(item.id);
+                              audioPlayer.playKit(item);
+                            }
+                            audioPlayer.seekPercent(pct);
+                          }}
+                          height={24}
+                          barWidth={2.5}
+                          barGap={1.5}
+                          barsCount={44}
+                          showTimeHover={false}
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -430,7 +447,7 @@ export default function HomeView({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 border-t border-l border-neutral-200 dark:border-neutral-800">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 border-t border-l border-neutral-200 dark:border-neutral-800">
             {kits
               .filter((k) => k.category === 'preset_bank')
               .slice(0, 3)
@@ -446,7 +463,7 @@ export default function HomeView({
                         0{idx + 1}
                       </span>
                       <span className="font-mono text-[10px] text-neutral-400 uppercase">
-                        {item.fileCount ? `${item.fileCount} Presets` : 'Presets'}
+                        {item.fileCount ? `${item.fileCount} Presets` : 'Serum Bank'}
                       </span>
                     </div>
                     <h3 className="font-sans text-sm font-extrabold text-primary mb-1 group-hover:underline truncate">

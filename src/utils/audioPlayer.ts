@@ -243,8 +243,13 @@ class AudioPlayerEngine {
       }
     }
 
-    // If kit has no audio URL at all, only use synth if it's an unconfigured demo kit with no file
-    if (!url || url.startsWith('mock:')) {
+    // Preserve the legacy synthesized demo for configured mock drum kits, but never
+    // present a synthetic preview as real audio for sample packs or preset banks.
+    if (
+      (!url || url.startsWith('mock:')) &&
+      kit.category !== 'sample_pack' &&
+      kit.category !== 'preset_bank'
+    ) {
       this.startSynthPlayback(kit.id, kit.bpm || 120, kit.category || 'drum_kit', specifiedDuration);
     } else {
       this.isPlaying = false;

@@ -197,7 +197,7 @@ export default function Navbar({
               <button
                 id="nav-btn-login"
                 onClick={() => handleNavClick('login')}
-                className={`px-3.5 py-1.5 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer border ${
+                className={`hidden sm:block px-3.5 py-1.5 font-mono text-xs uppercase tracking-wider transition-all cursor-pointer border ${
                   currentView === 'login'
                     ? 'border-primary bg-primary text-on-primary font-bold'
                     : 'border-outline-variant text-neutral-700 dark:text-neutral-300 hover:border-primary hover:text-primary'

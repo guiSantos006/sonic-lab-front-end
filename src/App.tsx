@@ -657,7 +657,7 @@ export default function App() {
         />
 
         {/* Main Container workspace with smooth transitions and margins */}
-        <main className="flex-grow w-full max-w-[1440px] mx-auto px-6 md:px-8 py-6 mb-16 relative z-10">
+        <main className="flex-grow w-full max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 py-4 sm:py-6 mb-16 relative z-10">
           {/* Content routing rendering with ErrorBoundary and smooth transition */}
           <ErrorBoundary>
             <AnimatePresence initial={false}>
