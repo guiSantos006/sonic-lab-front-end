@@ -77,7 +77,6 @@ export default function DetailsView({
   }, [kit.id]);
 
   const handlePlayToggle = () => {
-    if (!kit.audioDemo?.url && !kit.audioDemoUrl) return;
     if (isPlaying && audioPlayer.getPlayingKitId() === kit.id) {
       audioPlayer.pause();
     } else {
@@ -116,26 +115,6 @@ export default function DetailsView({
   };
 
   const contents = resolveKitContents();
-  const hasPreview = Boolean(kit.audioDemo?.url || kit.audioDemoUrl);
-  const categoryLabel =
-    kit.category === 'sample_pack'
-      ? 'Sample Pack'
-      : kit.category === 'preset_bank'
-        ? 'Serum Preset Bank'
-        : kit.category === 'midi_kit'
-          ? 'MIDI Kit'
-          : 'Drum Kit';
-  const getSpecification = (...names: string[]) => {
-    if (!kit.specifications) return undefined;
-    const entries = Object.entries(kit.specifications);
-    for (const name of names) {
-      const match = entries.find(([key]) => key.toLowerCase() === name.toLowerCase());
-      if (match?.[1]?.trim()) return match[1].trim();
-    }
-    return undefined;
-  };
-  const compatibility = getSpecification('compatibility', 'compatibleWith', 'compatible_with');
-  const format = getSpecification('format');
 
   // Format mm:ss
   const formatClock = (sec: number) => {
@@ -164,32 +143,25 @@ export default function DetailsView({
         <div className="col-span-12 lg:col-span-7 flex flex-col gap-5 sm:gap-6 min-w-0">
           <div
             className="w-full lg:max-w-[720px] lg:mx-auto aspect-square bg-neutral-950 border border-neutral-200 dark:border-neutral-800 relative overflow-hidden group select-none cursor-pointer rounded-none md:rounded-xs shadow-2xl transition-all"
-            onMouseEnter={() => hasPreview && setIsHovered(true)}
-            onMouseLeave={() => hasPreview && setIsHovered(false)}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
             onClick={handlePlayToggle}
-            title={hasPreview ? (isPlaying ? 'Pausar reprodução' : 'Clique para reproduzir prévia') : 'Prévia de áudio indisponível'}
+            title={isPlaying ? 'Pausar reprodução' : 'Clique para reproduzir prévia'}
           >
             {/* 1. Base Album Artwork Cover (Visible alone on initial state; blurs to background on play) */}
             <div className="absolute inset-0 w-full h-full overflow-hidden bg-neutral-950">
-              {kit.coverImage ? (
-                <img
-                  src={kit.coverImage}
-                  alt={kit.title}
-                  className={`w-full h-full object-cover transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              <img
+                src={kit.coverImage}
+                alt={kit.title}
+                className={`w-full h-full object-cover transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   isPlaying
                     ? 'filter blur-md scale-105 brightness-[0.42] contrast-125'
                     : isHovered
                     ? 'filter blur-0 scale-[1.02] brightness-95'
                     : 'filter blur-0 scale-100 brightness-100'
                 }`}
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-neutral-900 text-neutral-400">
-                  <Volume2 className="w-10 h-10" />
-                  <span className="font-mono text-[10px] uppercase tracking-widest">No cover available</span>
-                </div>
-              )}
+                referrerPolicy="no-referrer"
+              />
 
               {/* Dark subtle overlay when playing */}
               <div
@@ -208,7 +180,6 @@ export default function DetailsView({
               State 2 (Hover): translate-y-[50%] (top half of disc smoothly emerges from bottom)
               State 3 (Playing): translate-y-0 (full disc centered, adjusts size, spins smoothly)
             */}
-            {hasPreview && (
             <div
               className={`absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] z-10 ${
                 isPlaying
@@ -236,7 +207,6 @@ export default function DetailsView({
                 />
               </div>
             </div>
-            )}
 
             {/* 3. Status Badge in Top-Left */}
             <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 flex items-center gap-2 font-mono text-[9px] sm:text-[10px] uppercase font-bold text-neutral-300 bg-black/80 px-2.5 py-1 border border-white/15 backdrop-blur-md shadow-md">
@@ -254,12 +224,11 @@ export default function DetailsView({
                   ? '33 RPM PLAYING'
                   : isHovered
                   ? 'CLIQUE PARA OUVIR'
-                  : categoryLabel.toUpperCase()}
+                  : 'SOUND KIT'}
               </span>
             </div>
 
             {/* 4. Center Play/Pause Overlay Cue */}
-            {hasPreview && (
             <div
               className={`absolute inset-0 z-20 flex items-center justify-center pointer-events-none transition-opacity duration-300 ${
                 isHovered || isPlaying ? 'opacity-100' : 'opacity-0'
@@ -280,7 +249,6 @@ export default function DetailsView({
                 </div>
               )}
             </div>
-            )}
           </div>
 
           {/* Specs Metas */}
@@ -288,16 +256,6 @@ export default function DetailsView({
             {kit.sampleRate && (
               <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[9px] sm:text-[10px] text-neutral-600 dark:text-neutral-400 uppercase font-bold tracking-wider">
                 {kit.sampleRate}
-              </span>
-            )}
-            {format && (
-              <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[9px] sm:text-[10px] text-neutral-600 dark:text-neutral-400 uppercase font-bold tracking-wider">
-                {format}
-              </span>
-            )}
-            {compatibility && (
-              <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[9px] sm:text-[10px] text-neutral-600 dark:text-neutral-400 uppercase font-bold tracking-wider">
-                COMPAT: {compatibility}
               </span>
             )}
             <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[9px] sm:text-[10px] text-neutral-600 dark:text-neutral-400 uppercase font-bold tracking-wider">
@@ -326,8 +284,8 @@ export default function DetailsView({
           
           {/* Header titles */}
           <div>
-            <span className="font-mono text-[10px] text-neutral-400 font-bold uppercase tracking-widest block mb-2">
-              {categoryLabel} · BY {kit.creator}
+            <span className="font-mono text-xs text-neutral-400 font-bold uppercase tracking-widest block mb-2">
+              BY {kit.creator}
             </span>
             <h1 className="font-sans text-2xl sm:text-3xl md:text-4xl font-extrabold text-primary tracking-tighter leading-tight mb-3 sm:mb-4 uppercase">
               {kit.title}
@@ -338,8 +296,7 @@ export default function DetailsView({
           </div>
 
           {/* Audio Player with Interactive Waveform */}
-          {hasPreview ? (
-            <div className="border border-black dark:border-neutral-700 p-4 sm:p-5 flex flex-col gap-3 sm:gap-4 bg-white dark:bg-neutral-900/90 shadow-sm">
+          <div className="border border-black dark:border-neutral-700 p-4 sm:p-5 flex flex-col gap-3 sm:gap-4 bg-white dark:bg-neutral-900/90 shadow-sm">
               <div className="flex justify-between items-center">
                 <span className="font-mono text-[9px] sm:text-[10px] uppercase font-bold tracking-widest text-black dark:text-white flex items-center gap-1.5">
                   <Volume2 className="w-3.5 h-3.5" />
@@ -385,24 +342,13 @@ export default function DetailsView({
                   />
                 </div>
               </div>
-            </div>
-          ) : (
-            <div className="border border-neutral-200 dark:border-neutral-800 px-4 py-3 bg-neutral-50/70 dark:bg-neutral-900/60">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                Audio preview unavailable
-              </span>
-            </div>
-          )}
+          </div>
 
           {/* Detailed Content Accordeon Layout (Wireframe table list) */}
           <div className="space-y-3 sm:space-y-4">
             <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-2">
               <h2 className="font-mono text-xs font-bold text-neutral-400 uppercase tracking-widest">
-                {kit.category === 'preset_bank'
-                  ? 'Preset Bank Contents'
-                  : kit.category === 'sample_pack'
-                    ? 'Sample Pack Contents'
-                    : 'Contents Breakdown'}
+                Contents Breakdown
               </h2>
               {kit.fileCount && (
                 <span className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 font-semibold">
@@ -422,11 +368,7 @@ export default function DetailsView({
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="font-mono text-[10px] uppercase text-neutral-400 border border-dashed border-neutral-200 dark:border-neutral-800 px-3 py-2.5">
-                Detailed file breakdown not provided
-              </p>
-            )}
+            ) : null}
             <p className="font-sans text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed mt-4">
               {kit.description || 'No description provided.'}
             </p>

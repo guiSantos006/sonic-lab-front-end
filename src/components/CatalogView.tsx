@@ -526,34 +526,23 @@ export default function CatalogView({
                 >
                   {/* Visual Cover with sliding Vinyl Record */}
                   <div className="aspect-square bg-neutral-100 dark:bg-neutral-900 relative overflow-hidden border border-neutral-200 dark:border-neutral-800 rounded-xs">
-                    <span className="absolute top-2 left-2 z-30 bg-black/85 text-white px-2 py-1 font-mono text-[9px] uppercase font-bold tracking-wider">
-                      {item.category === 'sample_pack'
-                        ? 'Sample Pack'
-                        : item.category === 'preset_bank'
-                          ? 'Serum Bank'
-                          : item.category === 'midi_kit'
-                            ? 'MIDI Kit'
-                            : 'Drum Kit'}
-                    </span>
                     {/* Minimalist Vinyl Record */}
-                    {(item.audioDemo?.url || item.audioDemoUrl) && (
-                      <div
-                        className={`absolute top-1/2 -translate-y-1/2 transition-all duration-700 ease-out z-10 ${
-                          isPlaying
-                            ? 'right-2 scale-100 opacity-100'
-                            : 'right-[-25%] group-hover:right-[-6%] scale-95 opacity-80 group-hover:opacity-100'
-                        }`}
-                      >
-                        <VinylRecord
-                          size="sm"
-                          isPlaying={isPlaying}
-                          title={item.title}
-                          coverImage={item.coverImage}
-                          showTonearm={true}
-                          onTogglePlay={(e) => handlePlayToggle(e, item)}
-                        />
-                      </div>
-                    )}
+                    <div
+                      className={`absolute top-1/2 -translate-y-1/2 transition-all duration-700 ease-out z-10 ${
+                        isPlaying
+                          ? 'right-2 scale-100 opacity-100'
+                          : 'right-[-25%] group-hover:right-[-6%] scale-95 opacity-80 group-hover:opacity-100'
+                      }`}
+                    >
+                      <VinylRecord
+                        size="sm"
+                        isPlaying={isPlaying}
+                        title={item.title}
+                        coverImage={item.coverImage}
+                        showTonearm={true}
+                        onTogglePlay={(e) => handlePlayToggle(e, item)}
+                      />
+                    </div>
 
                     {/* Album Cover */}
                     <div
@@ -561,20 +550,13 @@ export default function CatalogView({
                         isPlaying ? 'w-[58%]' : 'w-full group-hover:w-[70%]'
                       }`}
                     >
-                      {item.coverImage ? (
-                        <img
-                          alt={item.title}
-                          src={item.coverImage}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center font-mono text-[9px] uppercase tracking-widest text-neutral-400">
-                          No cover
-                        </div>
-                      )}
+                      <img
+                        alt={item.title}
+                        src={item.coverImage}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        referrerPolicy="no-referrer"
+                      />
                       {/* Play/Pause Button Cue */}
-                      {(item.audioDemo?.url || item.audioDemoUrl) && (
                       <button
                         onClick={(e) => handlePlayToggle(e, item)}
                         className={`absolute bottom-2.5 left-2.5 z-30 w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300 shadow-md cursor-pointer ${
@@ -590,7 +572,6 @@ export default function CatalogView({
                           <Play className="w-4 h-4 translate-x-0.5 fill-current" />
                         )}
                       </button>
-                      )}
                     </div>
                   </div>
 
@@ -608,21 +589,6 @@ export default function CatalogView({
                       <p className="font-mono text-[10px] text-neutral-400 capitalize tracking-wide leading-none truncate max-w-full">
                         By {item.creator.toLowerCase()}
                       </p>
-                      {item.category === 'sample_pack' && item.fileCount && (
-                        <span className="px-2 py-0.5 border border-neutral-200 dark:border-neutral-800 font-mono text-[9px] text-neutral-500 dark:text-neutral-400 uppercase">
-                          {item.fileCount} Samples
-                        </span>
-                      )}
-                      {item.category === 'preset_bank' && item.fileCount && (
-                        <span className="px-2 py-0.5 border border-neutral-200 dark:border-neutral-800 font-mono text-[9px] text-neutral-500 dark:text-neutral-400 uppercase">
-                          {item.fileCount} Presets
-                        </span>
-                      )}
-                      {item.category === 'preset_bank' && item.specifications?.format && (
-                        <span className="px-2 py-0.5 border border-neutral-200 dark:border-neutral-800 font-mono text-[9px] text-neutral-500 dark:text-neutral-400 uppercase truncate max-w-full">
-                          {item.specifications.format}
-                        </span>
-                      )}
                       {item.tags.slice(0, 2).map((tag, i) => (
                         <span
                           key={i}
