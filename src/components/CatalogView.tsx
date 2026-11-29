@@ -275,7 +275,7 @@ export default function CatalogView({
                 className="w-4 h-4 rounded-none border-black dark:border-neutral-500 text-black dark:text-white focus:ring-0 focus:ring-offset-0 cursor-pointer"
               />
               <span className="font-sans text-xs text-neutral-700 dark:text-neutral-300 group-hover:text-black dark:group-hover:text-white transition-colors">
-                Drum Kit
+                {t.catalog.drumKit}
               </span>
             </label>
             <label className="flex items-center gap-3 cursor-pointer group">
@@ -286,7 +286,7 @@ export default function CatalogView({
                 className="w-4 h-4 rounded-none border-black dark:border-neutral-500 text-black dark:text-white focus:ring-0 focus:ring-offset-0 cursor-pointer"
               />
               <span className="font-sans text-xs text-neutral-700 dark:text-neutral-300 group-hover:text-black dark:group-hover:text-white transition-colors">
-                Sample Pack
+                {t.catalog.samplePack}
               </span>
             </label>
             <label className="flex items-center gap-3 cursor-pointer group">
@@ -297,7 +297,7 @@ export default function CatalogView({
                 className="w-4 h-4 rounded-none border-black dark:border-neutral-500 text-black dark:text-white focus:ring-0 focus:ring-offset-0 cursor-pointer"
               />
               <span className="font-sans text-xs text-neutral-700 dark:text-neutral-300 group-hover:text-black dark:group-hover:text-white transition-colors">
-                Preset Bank
+                {t.catalog.presetBank}
               </span>
             </label>
           </div>
@@ -306,14 +306,14 @@ export default function CatalogView({
         {/* Price filter limits */}
         <section className="flex flex-col gap-3">
           <h3 className="font-mono text-xs font-bold text-neutral-400 uppercase tracking-widest pb-1 border-b border-neutral-200 dark:border-neutral-800">
-            Price Range
+            {t.catalog.priceRange}
           </h3>
           <div className="flex gap-2 items-center">
             <div className="relative flex-1">
               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-sans text-[10px] text-neutral-400">$</span>
               <input
                 type="number"
-                placeholder="Min"
+                placeholder={t.catalog.minPrice}
                 value={minPrice}
                 onChange={(e) => setMinPrice(e.target.value)}
                 className="w-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-black dark:text-white focus:border-black dark:focus:border-white focus:bg-white dark:focus:bg-neutral-900 pl-5 pr-2 py-2 font-mono text-xs outline-none"
@@ -324,7 +324,7 @@ export default function CatalogView({
               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-sans text-[10px] text-neutral-400">$</span>
               <input
                 type="number"
-                placeholder="Max"
+                placeholder={t.catalog.maxPrice}
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
                 className="w-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-black dark:text-white focus:border-black dark:focus:border-white focus:bg-white dark:focus:bg-neutral-900 pl-5 pr-2 py-2 font-mono text-xs outline-none"
@@ -338,7 +338,7 @@ export default function CatalogView({
           <div className="flex items-center justify-between pb-1 border-b border-neutral-200 dark:border-neutral-800">
             <h3 className="font-mono text-xs font-bold text-neutral-400 uppercase tracking-widest flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5" />
-              <span>Tags dos SoundKits</span>
+              <span>{t.catalog.kitTags}</span>
             </h3>
             {selectedTags.length > 0 && (
               <button
@@ -346,14 +346,14 @@ export default function CatalogView({
                 onClick={() => setSelectedTags([])}
                 className="font-mono text-[9px] uppercase text-neutral-500 hover:text-primary underline cursor-pointer"
               >
-                Limpar ({selectedTags.length})
+                {t.catalog.clearAll} ({selectedTags.length})
               </button>
             )}
           </div>
 
           {allAvailableTags.length === 0 ? (
             <p className="font-mono text-[11px] text-neutral-400">
-              Nenhuma tag disponível no momento.
+              {t.catalog.noTagsYet}
             </p>
           ) : (
             <div className="flex flex-wrap gap-1.5 max-h-[220px] overflow-y-auto pr-1">
@@ -382,17 +382,17 @@ export default function CatalogView({
         <section className="flex flex-col gap-3">
           <h3 className="font-mono text-xs font-bold text-neutral-400 uppercase tracking-widest pb-1 border-b border-neutral-200 dark:border-neutral-800 flex items-center gap-1.5">
             <ArrowUpDown className="w-3.5 h-3.5" />
-            <span>Ordenar Por</span>
+            <span>{t.catalog.sortBy}</span>
           </h3>
           <select
             value={sortBy}
             onChange={(e: any) => setSortBy(e.target.value)}
             className="w-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-black dark:text-white focus:border-black dark:focus:border-white p-2 font-mono text-xs outline-none cursor-pointer"
           >
-            <option value="default">Padrão (Recomendados)</option>
-            <option value="priceAsc">Menor Preço</option>
-            <option value="priceDesc">Maior Preço</option>
-            <option value="title">Ordem Alfabética</option>
+            <option value="default">{t.catalog.sortDefault}</option>
+            <option value="priceAsc">{t.catalog.sortPriceAsc}</option>
+            <option value="priceDesc">{t.catalog.sortPriceDesc}</option>
+            <option value="title">{t.catalog.sortAlphabetical}</option>
           </select>
         </section>
 
@@ -402,7 +402,7 @@ export default function CatalogView({
           className="w-full py-2 border border-black dark:border-white/30 text-black dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors uppercase tracking-wider font-mono text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <FilterX className="w-3.5 h-3.5" />
-          Clear filters
+          {t.catalog.clearFilters}
         </button>
         </div>
       </aside>
@@ -413,21 +413,23 @@ export default function CatalogView({
         {/* Mobile responsive search / result statistics headers */}
         <div className="flex md:hidden justify-between items-center pb-4 border-b border-neutral-200 dark:border-neutral-800">
           <h1 className="font-sans text-3xl font-extrabold tracking-tighter text-primary uppercase">
-            Catalog
+            {t.catalog.title}
           </h1>
           <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800 px-2.5 py-1">
-            {filteredKits.length} results
+            {filteredKits.length} {t.catalog.results}
           </span>
         </div>
 
         {/* Sorting metadata readouts for desktop */}
         <div className="hidden md:flex justify-between items-center text-xs text-neutral-500 dark:text-neutral-400 font-mono pb-2 border-b border-neutral-200 dark:border-neutral-800">
           <span>
-            Showing {displayedKits.length} of {filteredKits.length} corresponding sonic assets
+            {t.catalog.showing
+              .replace('{displayed}', String(displayedKits.length))
+              .replace('{total}', String(filteredKits.length))}
           </span>
           <div className="flex items-center gap-1">
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Grid Layout Active</span>
+            <span>{t.catalog.title}</span>
           </div>
         </div>
 
@@ -435,7 +437,7 @@ export default function CatalogView({
         {(selectedTags.length > 0 || !categories.drum_kit || !categories.sample_pack || !categories.preset_bank || search) && (
           <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
             <span className="font-mono text-[10px] text-neutral-400 uppercase tracking-widest mr-1">
-              Filtros ativos:
+              {t.catalog.activeFilters}
             </span>
 
             {/* Category filter pills if filtered */}
@@ -466,7 +468,7 @@ export default function CatalogView({
                 type="button"
                 onClick={() => handleTagToggle(tag)}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-mono font-bold uppercase border border-neutral-300 dark:border-neutral-600 hover:border-red-500 hover:text-red-500 bg-white dark:bg-neutral-900 transition-colors cursor-pointer"
-                title={`Remover tag ${tag}`}
+                title={`${t.catalog.removeTag} ${tag}`}
               >
                 <span>#{tag}</span>
                 <span className="text-xs">&times;</span>
@@ -490,7 +492,7 @@ export default function CatalogView({
               onClick={resetFilters}
               className="text-[10px] font-mono uppercase underline text-neutral-500 hover:text-black dark:hover:text-white cursor-pointer ml-1"
             >
-              Limpar todos
+              {t.catalog.clearAll}
             </button>
           </div>
         )}
@@ -500,16 +502,16 @@ export default function CatalogView({
           <div className="py-24 text-center border-2 border-dashed border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center gap-3">
             <FilterX className="w-10 h-10 text-neutral-300 dark:text-neutral-600" />
             <h4 className="font-sans text-sm font-bold uppercase tracking-tight text-neutral-600 dark:text-neutral-300">
-              No audio files found
+              {t.catalog.noAudioFound}
             </h4>
             <p className="font-sans text-xs text-neutral-400 max-w-[280px]">
-              We couldn't match your search criteria. Try modifying your tags or clearing active price ranges.
+              {t.catalog.noAudioFoundDesc}
             </p>
             <button
               onClick={resetFilters}
               className="mt-2 text-xs font-mono font-bold underline hover:text-black dark:hover:text-white cursor-pointer text-neutral-500"
             >
-              Reset Filters
+              {t.catalog.resetFilters}
             </button>
           </div>
         ) : (
@@ -564,7 +566,7 @@ export default function CatalogView({
                             ? 'bg-black text-white dark:bg-white dark:text-black scale-105'
                             : 'bg-black/80 text-white dark:bg-white/90 dark:text-black opacity-90 md:opacity-0 md:group-hover:opacity-100 hover:scale-110'
                         }`}
-                        title={isPlaying ? 'Pausar prévia' : 'Ouvir no vinil'}
+                        title={isPlaying ? t.catalog.pausePreview : t.catalog.listenOnVinyl}
                       >
                         {isPlaying ? (
                           <Pause className="w-4 h-4 fill-current" />
@@ -587,7 +589,7 @@ export default function CatalogView({
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                       <p className="font-mono text-[10px] text-neutral-400 capitalize tracking-wide leading-none truncate max-w-full">
-                        By {item.creator.toLowerCase()}
+                        {t.catalog.by} {item.creator.toLowerCase()}
                       </p>
                       {item.tags.slice(0, 2).map((tag, i) => (
                         <span
@@ -612,7 +614,7 @@ export default function CatalogView({
               onClick={() => setVisibleCount((prev) => prev + 3)}
               className="bg-transparent border border-black dark:border-white text-black dark:text-white font-sans text-xs font-extrabold px-8 py-3 rounded-none hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all cursor-pointer"
             >
-              LOAD MORE
+              {t.catalog.loadMore}
             </button>
           </div>
         )}

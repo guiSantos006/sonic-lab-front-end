@@ -1,4 +1,5 @@
 import { ViewType } from '../types';
+import { useLanguage } from '../context/LanguageContext';
 
 interface FooterProps {
   onNavigate: (view: ViewType) => void;
@@ -7,6 +8,7 @@ interface FooterProps {
 
 export default function Footer({ onNavigate, onOpenModal }: FooterProps) {
   const currentYear = new Date().getFullYear();
+  const { t } = useLanguage();
 
   return (
     <footer className="w-full bg-background/80 backdrop-blur-sm border-t border-outline-variant py-10 md:py-12 mt-auto relative z-10">
@@ -25,31 +27,31 @@ export default function Footer({ onNavigate, onOpenModal }: FooterProps) {
             onClick={() => onOpenModal('Terms of Service')}
             className="hover:text-primary underline cursor-pointer transition-colors"
           >
-            Terms
+            {t.footer.terms}
           </button>
           <button
             onClick={() => onOpenModal('Privacy Policy')}
             className="hover:text-primary underline cursor-pointer transition-colors"
           >
-            Privacy
+            {t.footer.privacy}
           </button>
           <button
             onClick={() => onOpenModal('Contact Team')}
             className="hover:text-primary underline cursor-pointer transition-colors"
           >
-            Contact
+            {t.footer.contact}
           </button>
           <button
             onClick={() => onOpenModal('System Support')}
             className="hover:text-primary underline cursor-pointer transition-colors"
           >
-            Support
+            {t.footer.support}
           </button>
         </div>
 
         {/* Copyright notice */}
         <span className="text-neutral-500 text-center md:text-right">
-          © {currentYear} SONIC_LAB. All rights reserved.
+          © {currentYear} SONIC_LAB. {t.footer.rights}
         </span>
       </div>
     </footer>

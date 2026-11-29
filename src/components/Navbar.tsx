@@ -55,7 +55,7 @@ export default function Navbar({
             id="nav-logo"
             onClick={() => handleNavClick('home')}
             className="flex items-center gap-2 group cursor-pointer focus:outline-none"
-            aria-label="SONIC_LAB Home"
+            aria-label="SONIC_LAB"
           >
             <div className="w-2 h-2 rounded-full bg-primary shrink-0 transition-transform group-hover:scale-125" />
             <span className="font-mono text-sm sm:text-base font-bold tracking-widest text-primary uppercase select-none">
@@ -133,7 +133,7 @@ export default function Navbar({
             onClick={toggleLanguage}
             className="flex items-center gap-1.5 px-2 py-1.5 rounded-sm border border-neutral-200 dark:border-neutral-800 hover:border-black dark:hover:border-white text-neutral-700 dark:text-neutral-300 hover:text-primary transition-all cursor-pointer font-mono text-[11px] font-bold uppercase select-none"
             title={language === 'pt' ? 'Mudar para English (US)' : 'Switch to Português (BR)'}
-            aria-label="Mudar idioma"
+            aria-label={t.common.switchLang}
           >
             <Globe className="w-3.5 h-3.5 text-primary shrink-0" />
             <span className="leading-none">{language.toUpperCase()}</span>
@@ -148,7 +148,7 @@ export default function Navbar({
             onClick={onOpenCart}
             className="relative p-2 text-neutral-600 dark:text-neutral-300 hover:text-primary transition-colors cursor-pointer"
             title={t.nav.cart}
-            aria-label="Carrinho de compras"
+            aria-label={t.nav.cart}
           >
             <ShoppingBag className="w-4 h-4" />
             {cartCount > 0 && (
@@ -214,7 +214,7 @@ export default function Navbar({
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-neutral-600 dark:text-neutral-300 hover:text-primary transition-colors cursor-pointer"
-            aria-label="Abrir menu"
+            aria-label={mobileMenuOpen ? t.auth.close : t.nav.fullCatalog}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -284,14 +284,14 @@ export default function Navbar({
           >
             <span className="flex items-center gap-2">
               <ShoppingBag className="w-3.5 h-3.5 text-neutral-500" />
-              <span>Carrinho de Compras</span>
+              <span>{t.nav.cart}</span>
             </span>
             {cartCount > 0 ? (
               <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary text-[10px] font-bold">
                 {cartCount}
               </span>
             ) : (
-              <span className="text-neutral-400 text-[10px]">Vazio</span>
+              <span className="text-neutral-400 text-[10px]">{t.nav.emptyCart}</span>
             )}
           </button>
 
@@ -312,7 +312,7 @@ export default function Navbar({
                   }}
                   className="w-full py-2 px-1 text-left text-red-500 dark:text-red-400 text-[11px] flex items-center justify-between"
                 >
-                  <span>Encerrar Sessão</span>
+                  <span>{t.nav.logout}</span>
                   <LogOut className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -323,7 +323,7 @@ export default function Navbar({
                 onClick={() => handleNavClick('login')}
                 className="w-full py-2.5 border border-primary bg-primary text-on-primary text-center font-mono text-xs uppercase tracking-wider font-bold"
               >
-                Entrar / Cadastrar
+                {t.auth.loginButton} / {t.auth.signUpButton}
               </button>
             </div>
           )}

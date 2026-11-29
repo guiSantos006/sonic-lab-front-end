@@ -46,6 +46,14 @@ export interface Translations {
     inCart: string;
     listenOnVinyl: string;
     pausePreview: string;
+    activeFilters: string;
+    clearAll: string;
+    removeTag: string;
+    loadMore: string;
+    minPrice: string;
+    maxPrice: string;
+    kitTags: string;
+    results: string;
   };
   home: {
     heroTitlePrefix: string;
@@ -69,6 +77,8 @@ export interface Translations {
     noPresetBanksDesc: string;
     publishPresetBank: string;
     newBadge: string;
+    newPreset: string;
+    publishPresetsDesc: string;
   };
   common: {
     langPt: string;
@@ -126,6 +136,196 @@ export interface Translations {
     userRegisteredSuccess: string;
     registrationSuccessPrompt: string;
     loggedInSuccess: string;
+    recoveryEmailSent: string;
+    recoveryRequestFailed: string;
+    resetFailed: string;
+    apiAuthFailed: string;
+    apiRegisterFailed: string;
+    socialUnavailable: string;
+  };
+  footer: {
+    terms: string;
+    privacy: string;
+    contact: string;
+    support: string;
+    rights: string;
+  };
+  modals: {
+    orderComplete: string;
+    purchaseAdded: string;
+    shoppingCart: string;
+    ready: string;
+    emptyCart: string;
+    grandTotal: string;
+    receiveLink: string;
+    emailPlaceholder: string;
+    checkout: string;
+    by: string;
+    remove: string;
+    acknowledged: string;
+  };
+  player: {
+    seek: string;
+    inCart: string;
+    addFor: string;
+    close: string;
+    viewKit: string;
+    pause: string;
+    play: string;
+    back10: string;
+    forward10: string;
+    loopOn: string;
+    loopOff: string;
+    toggleLoop: string;
+    mute: string;
+    unmute: string;
+  };
+  details: {
+    back: string;
+    playing: string;
+    clickToListen: string;
+    listenPreview: string;
+    pausePreview: string;
+    royaltyFree: string;
+    personalLicense: string;
+    demoPreview: string;
+    contents: string;
+    presets: string;
+    totalFiles: string;
+    noDescription: string;
+    inCart: string;
+    addToCart: string;
+    buyNow: string;
+    by: string;
+  };
+  profile: {
+    editProfile: string;
+    myKits: string;
+    forSale: string;
+    settings: string;
+    purchased: string;
+    lifetime: string;
+    noPurchases: string;
+    licenseNotice: string;
+    downloadZip: string;
+    activeListings: string;
+    listingsSubtitle: string;
+    noListings: string;
+    sellNotice: string;
+    active: string;
+    files: string;
+    accountPreferences: string;
+    themeAppearance: string;
+    themeDescription: string;
+    darkActive: string;
+    lightActive: string;
+    lightMode: string;
+    darkMode: string;
+    emailNotifications: string;
+    emailNotificationsDesc: string;
+    twoFactor: string;
+    twoFactorDesc: string;
+    payoutCurrency: string;
+    payoutDescription: string;
+    imageTooLarge: string;
+    imageFile: string;
+    newPhoto: string;
+    nameRequired: string;
+    changesSaved: string;
+    extracting: string;
+    downloaded: string;
+    newDisplayName: string;
+    location: string;
+    bioSummary: string;
+    saveInfo: string;
+    cancel: string;
+    avatarUploadHint: string;
+    deactivateKit: string;
+    deactivateConfirm: string;
+    deactivatedSuccess: string;
+  };
+  sell: {
+    title: string;
+    subtitle: string;
+    visitorWarning: string;
+    loginOrRegister: string;
+    publishedTitle: string;
+    publishedDesc: string;
+    viewCatalog: string;
+    myKits: string;
+    publishAnother: string;
+    metadata: string;
+    kitTitle: string;
+    titlePlaceholder: string;
+    category: string;
+    drumKit: string;
+    samplePack: string;
+    serumBank: string;
+    midiKit: string;
+    price: string;
+    description: string;
+    descriptionPlaceholder: string;
+    assets: string;
+    coverImage: string;
+    preview: string;
+    changeArtwork: string;
+    dropCover: string;
+    browseFiles: string;
+    coverHint: string;
+    audioDemo: string;
+    noAudioChosen: string;
+    pause: string;
+    listen: string;
+    browse: string;
+    mainZip: string;
+    autoBreakdown: string;
+    noFileSelected: string;
+    browseZip: string;
+    readingZip: string;
+    identifiedFolders: string;
+    contents: string;
+    totalFiles: string;
+    resetDefault: string;
+    contentsDesc: string;
+    autoSync: string;
+    removeItem: string;
+    addComponent: string;
+    loginRequired: string;
+    requiredFields: string;
+    zipReadError: string;
+    activeTags: string;
+    customTagPlaceholder: string;
+    addTag: string;
+    resetBreakdownHint: string;
+    componentPlaceholder: string;
+    quantity: string;
+    cancelDraft: string;
+    taxonomy: string;
+    addCustomTags: string;
+    suggestedTags: string;
+    publishLoading: string;
+    publishFailed: string;
+    progressStarting: string;
+    progressCover: string;
+    progressDemo: string;
+    progressPackage: string;
+    progressSaving: string;
+    foldersDetected: string;
+    filesDetected: string;
+    publishKitButton: string;
+  };
+  app: {
+    renderErrorTitle: string;
+    unexpectedError: string;
+    reload: string;
+    catalogLoadWarning: string;
+    signedIn: string;
+    loggedOut: string;
+    accountCreatedLogin: string;
+    accountCreatedContinue: string;
+    noKitSelected: string;
+    publishPrompt: string;
+    publishFirst: string;
   };
 }
 
@@ -174,6 +374,14 @@ const translations: Record<Language, Translations> = {
       inCart: 'No Carrinho',
       listenOnVinyl: 'Ouvir prévia no vinil',
       pausePreview: 'Pausar prévia',
+      activeFilters: 'Filtros ativos:',
+      clearAll: 'Limpar todos',
+      removeTag: 'Remover tag',
+      loadMore: 'Carregar mais',
+      minPrice: 'Mínimo',
+      maxPrice: 'Máximo',
+      kitTags: 'Tags dos SoundKits',
+      results: 'resultados',
     },
     home: {
       heroTitlePrefix: 'Seu arsenal para',
@@ -197,6 +405,8 @@ const translations: Record<Language, Translations> = {
       noPresetBanksDesc: 'Disponibilize seus próprios presets de Serum, Vital ou sintetizadores autorais.',
       publishPresetBank: '+ Publicar Presets',
       newBadge: 'Novo',
+      newPreset: '+ Novo kit',
+      publishPresetsDesc: 'Publicar novos presets autorais',
     },
     common: {
       langPt: 'Português (BR)',
@@ -254,6 +464,117 @@ const translations: Record<Language, Translations> = {
       userRegisteredSuccess: 'Usuário cadastrado com sucesso! Redirecionando...',
       registrationSuccessPrompt: 'Cadastro realizado! Digite sua senha para entrar.',
       loggedInSuccess: 'Logado com Êxito',
+      recoveryEmailSent: 'E-mail de recuperação enviado com sucesso! Verifique sua caixa de entrada.',
+      recoveryRequestFailed: 'Falha ao solicitar recuperação de senha.',
+      resetFailed: 'Falha ao redefinir a senha. Token inválido ou expirado.',
+      apiAuthFailed: 'Falha na autenticação via API.',
+      apiRegisterFailed: 'Falha ao registrar conta no back-end.',
+      socialUnavailable: 'Login social não está disponível neste ambiente. Use seu e-mail e senha cadastrados.',
+    },
+    footer: {
+      terms: 'Termos', privacy: 'Privacidade', contact: 'Contato', support: 'Suporte',
+      rights: 'Todos os direitos reservados.',
+    },
+    modals: {
+      orderComplete: 'Pedido concluído!', purchaseAdded: 'Os sons adquiridos foram adicionados ao seu perfil em "Meus Kits". Confira sua caixa de entrada.',
+      shoppingCart: 'Carrinho de compras', ready: 'itens prontos', emptyCart: 'Seu carrinho está vazio. Adicione pacotes no catálogo.',
+      grandTotal: 'Total', receiveLink: 'Receber link de download em:', emailPlaceholder: 'exemplo: produtor@soniclab.com',
+      checkout: 'Finalizar compra', by: 'Por', remove: 'Remover', acknowledged: 'Entendi',
+    },
+    player: {
+      seek: 'Arrastar para avançar ou voltar', inCart: 'No carrinho', addFor: 'Adicionar por', close: 'Fechar reprodutor',
+      viewKit: 'Ver kit completo', pause: 'Pausar', play: 'Reproduzir', back10: 'Voltar 10 segundos',
+      forward10: 'Avançar 10 segundos', loopOn: 'Loop ativado', loopOff: 'Ativar loop', toggleLoop: 'Alternar loop',
+      mute: 'Mutar', unmute: 'Desmutar',
+    },
+    details: {
+      back: 'Voltar à lista', playing: '33 RPM EM EXECUÇÃO', clickToListen: 'Clique para ouvir',
+      listenPreview: 'Ouvir prévia', pausePreview: 'Pausar prévia', royaltyFree: 'Livre de royalties',
+      personalLicense: 'Licença pessoal', demoPreview: 'Prévia demonstrativa', contents: 'Detalhamento do conteúdo',
+      presets: 'Presets', totalFiles: 'Arquivos totais', noDescription: 'Nenhuma descrição fornecida.',
+      inCart: 'No carrinho', addToCart: 'Adicionar ao carrinho', buyNow: 'Comprar agora (Express)',
+      by: 'Por',
+    },
+    profile: {
+      editProfile: 'Editar perfil', myKits: 'Meus Kits', forSale: 'À venda', settings: 'Configurações',
+      purchased: 'Kits comprados e licenças', lifetime: 'Downloads vitalícios sem royalties',
+      noPurchases: 'Você ainda não comprou nenhum produto.', licenseNotice: 'As licenças serão registradas automaticamente após a compra.',
+      downloadZip: 'Baixar ZIP', activeListings: 'Anúncios ativos', listingsSubtitle: 'Seu catálogo enviado e expansões de presets',
+      noListings: 'Você ainda não tem itens à venda.', sellNotice: 'Clique em "Publicar" no menu para publicar seu primeiro kit.',
+      active: 'Ativo', files: 'Arquivos', accountPreferences: 'Preferências da conta',
+      themeAppearance: 'Aparência do tema', themeDescription: 'Alterne entre os modos claro e escuro. A preferência é salva automaticamente no navegador.',
+      darkActive: 'Modo escuro ativo', lightActive: 'Modo claro ativo', lightMode: 'Modo claro', darkMode: 'Modo escuro',
+      emailNotifications: 'Notificações por e-mail', emailNotificationsDesc: 'Receba um alerta por e-mail quando alguém comprar ou comentar sobre seus packs.',
+      twoFactor: 'Autenticação de dois fatores (2FA)', twoFactorDesc: 'Exija um segundo fator para proteger sua biblioteca e seus recebimentos.',
+      payoutCurrency: 'Moeda padrão de recebimento', payoutDescription: 'As conversões usarão as taxas atuais do ambiente durante os pagamentos.',
+      imageTooLarge: 'A imagem deve ter menos de 2 MB.',
+      imageFile: 'Solte um arquivo de imagem (PNG/JPG).',
+      newPhoto: 'Nova foto preparada. Clique em "Salvar informações" para aplicar.',
+      nameRequired: 'Preencha o campo de nome de exibição.',
+      changesSaved: 'Alterações do perfil salvas com sucesso.',
+      extracting: 'Extraindo faixas de áudio',
+      downloaded: 'Download concluído',
+      newDisplayName: 'Novo nome de exibição',
+      location: 'Localização',
+      bioSummary: 'Descrição resumida',
+      saveInfo: 'Salvar informações',
+      cancel: 'Cancelar',
+      avatarUploadHint: 'Clique ou arraste uma imagem para alterar o avatar',
+      deactivateKit: 'Desativar kit',
+      deactivateConfirm: 'Deseja desativar este SoundKit?',
+      deactivatedSuccess: 'SoundKit desativado com sucesso.',
+    },
+    sell: {
+      title: 'Publicar SoundKit', subtitle: 'Envie seus pacotes de samples, drum kits ou presets para o catálogo da plataforma.',
+      visitorWarning: 'Você está em modo visitante. Faça login para associar o SoundKit ao seu perfil de produtor.',
+      loginOrRegister: 'Entrar / Cadastrar', publishedTitle: 'SoundKit publicado com sucesso!',
+      publishedDesc: 'foi registrado no sistema e já está disponível no catálogo e no seu perfil.',
+      viewCatalog: 'Ver no catálogo', myKits: 'Meus Kits (Perfil)', publishAnother: 'Publicar outro kit',
+      metadata: 'Metadados', kitTitle: 'Título do kit', titlePlaceholder: 'Ex.: TR-808 Analog Stems',
+      category: 'Categoria', drumKit: 'Drum Kit', samplePack: 'Sample Pack', serumBank: 'Serum Bank', midiKit: 'MIDI Kit',
+      price: 'Preço (USD)', description: 'Descrição',
+      descriptionPlaceholder: 'Descreva as características sonoras, sintetizadores, conteúdo e formatos compatíveis...',
+      assets: 'Arquivos', coverImage: 'Imagem de capa', preview: 'Prévia', changeArtwork: 'Alterar arte',
+      dropCover: 'Arraste a capa ou', browseFiles: 'selecionar arquivos locais', coverHint: '1000x1000px, JPG/PNG recomendado',
+      audioDemo: 'Áudio demo (WAV/MP3/FLAC)', noAudioChosen: 'Nenhum áudio selecionado', pause: 'Pausar', listen: 'Ouvir',
+      browse: 'Selecionar', mainZip: 'Arquivo principal (pacote ZIP)', autoBreakdown: 'Detalhamento automático ativo',
+      noFileSelected: 'Nenhum arquivo selecionado (.zip)', browseZip: 'Selecionar ZIP', readingZip: 'Lendo pastas internas do arquivo ZIP...',
+      identifiedFolders: 'Pastas identificadas no ZIP', contents: 'Detalhamento do conteúdo',
+      totalFiles: 'Total de arquivos', resetDefault: 'Restaurar padrão',
+      contentsDesc: 'Personalize os componentes e quantidades deste SoundKit. Essas informações aparecerão na página de detalhes.',
+      autoSync: 'Sincronização automática', removeItem: 'Remover item', addComponent: 'Adicionar componente ao SoundKit',
+      loginRequired: 'Faça login na sua conta antes de publicar um SoundKit.',
+      requiredFields: 'Preencha os campos obrigatórios: título, preço e descrição.',
+      zipReadError: 'Não foi possível ler as pastas internas do arquivo ZIP. Ajuste os valores manualmente abaixo.',
+      activeTags: 'Tags selecionadas',
+      customTagPlaceholder: 'Digite uma tag personalizada (ex: ACID, GLITCH)...',
+      addTag: 'Adicionar tag',
+      resetBreakdownHint: 'Restaurar componentes sugeridos para a categoria',
+      componentPlaceholder: 'Nome do componente (ex: 808s, Kicks, Serum Leads...)',
+      quantity: 'Qtd.',
+      cancelDraft: 'Cancelar rascunho',
+      taxonomy: 'Tags e organização',
+      addCustomTags: 'Adicionar tags personalizadas',
+      suggestedTags: 'Sugestões de tags (toque para selecionar)',
+      publishLoading: 'Publicando...',
+      publishFailed: 'Erro ao publicar o kit no servidor.',
+      progressStarting: 'Iniciando envio para o servidor...',
+      progressCover: '1/4: Enviando imagem de capa...',
+      progressDemo: '2/4: Enviando áudio demo e processando waveform...',
+      progressPackage: '3/4: Enviando pacote ZIP...',
+      progressSaving: '4/4: Salvando SoundKit no banco de dados...',
+      foldersDetected: '✓ {count} pasta(s) detectada(s) no ZIP: {summary} • Total: {total} arquivos',
+      filesDetected: '✓ {count} arquivo(s) detectado(s) no ZIP.',
+      publishKitButton: 'Publicar kit',
+    },
+    app: {
+      renderErrorTitle: 'Algo deu errado ao renderizar esta área', unexpectedError: 'Ocorreu uma falha inesperada.',
+      reload: 'Recarregar visualização', catalogLoadWarning: 'Falha ao carregar SoundKits do servidor:',
+      signedIn: 'Login realizado com sucesso', loggedOut: 'Sessão encerrada. Você está em modo visitante.',
+      accountCreatedLogin: 'Conta criada com sucesso! Faça login com seu e-mail e senha.',
+      accountCreatedContinue: 'Conta criada com sucesso! Faça login para continuar.',
+      noKitSelected: 'Nenhum SoundKit selecionado', publishPrompt: 'Publique seus próprios kits para visualizá-los e ouvi-los aqui.',
+      publishFirst: 'Publicar primeiro kit',
     },
   },
   en: {
@@ -300,6 +621,14 @@ const translations: Record<Language, Translations> = {
       inCart: 'In Cart',
       listenOnVinyl: 'Listen preview on vinyl',
       pausePreview: 'Pause preview',
+      activeFilters: 'Active filters:',
+      clearAll: 'Clear all',
+      removeTag: 'Remove tag',
+      loadMore: 'Load more',
+      minPrice: 'Min',
+      maxPrice: 'Max',
+      kitTags: 'SoundKit tags',
+      results: 'results',
     },
     home: {
       heroTitlePrefix: 'Your arsenal for',
@@ -323,6 +652,8 @@ const translations: Record<Language, Translations> = {
       noPresetBanksDesc: 'Offer your custom Serum, Vital or synthesizer banks.',
       publishPresetBank: '+ Publish Presets',
       newBadge: 'New',
+      newPreset: '+ New kit',
+      publishPresetsDesc: 'Publish new original presets',
     },
     common: {
       langPt: 'Português (BR)',
@@ -380,6 +711,117 @@ const translations: Record<Language, Translations> = {
       userRegisteredSuccess: 'User registered successfully! Redirecting...',
       registrationSuccessPrompt: 'Account created! Enter your password to sign in.',
       loggedInSuccess: 'Signed In Successfully',
+      recoveryEmailSent: 'Password recovery email sent successfully! Check your inbox.',
+      recoveryRequestFailed: 'Failed to request password recovery.',
+      resetFailed: 'Failed to reset password. Token is invalid or expired.',
+      apiAuthFailed: 'API authentication failed.',
+      apiRegisterFailed: 'Failed to register the account.',
+      socialUnavailable: 'Social login is unavailable in this environment. Use your email and password.',
+    },
+    footer: {
+      terms: 'Terms', privacy: 'Privacy', contact: 'Contact', support: 'Support',
+      rights: 'All rights reserved.',
+    },
+    modals: {
+      orderComplete: 'Order complete!', purchaseAdded: 'Your purchased sounds were added to "My Kits" in your profile. Check your inbox for the files.',
+      shoppingCart: 'Shopping cart', ready: 'assets ready', emptyCart: 'Your cart is empty. Add some packs in the Catalog.',
+      grandTotal: 'Grand total', receiveLink: 'Receive download link at:', emailPlaceholder: 'e.g. producer@soniclab.com',
+      checkout: 'Complete checkout', by: 'By', remove: 'Remove', acknowledged: 'Acknowledged',
+    },
+    player: {
+      seek: 'Drag to seek', inCart: 'In cart', addFor: 'Add for', close: 'Close player',
+      viewKit: 'View full kit', pause: 'Pause', play: 'Play', back10: 'Back 10 seconds',
+      forward10: 'Forward 10 seconds', loopOn: 'Loop enabled', loopOff: 'Enable loop', toggleLoop: 'Toggle loop',
+      mute: 'Mute', unmute: 'Unmute',
+    },
+    details: {
+      back: 'Back to list', playing: '33 RPM PLAYING', clickToListen: 'Click to listen',
+      listenPreview: 'Listen preview', pausePreview: 'Pause preview', royaltyFree: 'Royalty free',
+      personalLicense: 'Personal license', demoPreview: 'Demo preview', contents: 'Contents breakdown',
+      presets: 'Presets', totalFiles: 'Total files', noDescription: 'No description provided.',
+      inCart: 'In cart', addToCart: 'Add to cart', buyNow: 'Buy now (Express)',
+      by: 'By',
+    },
+    profile: {
+      editProfile: 'Edit profile', myKits: 'My Kits', forSale: 'For sale', settings: 'Settings',
+      purchased: 'Purchased kits and licenses', lifetime: 'Lifetime royalty-free downloads',
+      noPurchases: 'You have not purchased any products yet.', licenseNotice: 'Licenses are registered automatically after checkout.',
+      downloadZip: 'Download ZIP', activeListings: 'Active listings', listingsSubtitle: 'Your uploaded catalog and preset expansions',
+      noListings: "You don't have any items for sale yet.", sellNotice: 'Click "Sell" in the menu above to publish your first kit.',
+      active: 'Active', files: 'Files', accountPreferences: 'Account preferences',
+      themeAppearance: 'Theme appearance', themeDescription: 'Switch between light and dark mode. Your preference is saved automatically in your browser.',
+      darkActive: 'Dark mode active', lightActive: 'Light mode active', lightMode: 'Light mode', darkMode: 'Dark mode',
+      emailNotifications: 'Email notifications', emailNotificationsDesc: 'Receive an email whenever someone purchases or comments on one of your packs.',
+      twoFactor: 'Two-factor authentication (2FA)', twoFactorDesc: 'Require a second factor to protect your library and payouts.',
+      payoutCurrency: 'Default payout currency', payoutDescription: 'Conversions use the current sandbox exchange rate during payout checks.',
+      imageTooLarge: 'Image size must be smaller than 2MB.',
+      imageFile: 'Please drop an image file (PNG/JPG).',
+      newPhoto: 'New profile photo prepared. Click "Save Info" to apply.',
+      nameRequired: 'Please enter a display name.',
+      changesSaved: 'Profile changes saved successfully.',
+      extracting: 'Extracting audio tracks',
+      downloaded: 'Download complete',
+      newDisplayName: 'New display name',
+      location: 'Location',
+      bioSummary: 'Bio summary',
+      saveInfo: 'Save info',
+      cancel: 'Cancel',
+      avatarUploadHint: 'Click or drop an image to upload a new avatar',
+      deactivateKit: 'Deactivate kit',
+      deactivateConfirm: 'Do you want to deactivate this SoundKit?',
+      deactivatedSuccess: 'SoundKit deactivated successfully.',
+    },
+    sell: {
+      title: 'Publish SoundKit', subtitle: 'Upload your sample packs, drum kits or presets to the platform catalog.',
+      visitorWarning: 'You are in visitor mode. Sign in to associate this SoundKit with your producer profile.',
+      loginOrRegister: 'Sign in / Register', publishedTitle: 'SoundKit published successfully!',
+      publishedDesc: 'was registered and is now available in the catalog and your profile.',
+      viewCatalog: 'View catalog', myKits: 'My Kits (Profile)', publishAnother: 'Publish another kit',
+      metadata: 'Metadata', kitTitle: 'Kit title', titlePlaceholder: 'e.g. TR-808 Analog Stems',
+      category: 'Category', drumKit: 'Drum Kit', samplePack: 'Sample Pack', serumBank: 'Serum Bank', midiKit: 'MIDI Kit',
+      price: 'Price (USD)', description: 'Description',
+      descriptionPlaceholder: 'Describe sonic characteristics, synthesizers, contents and compatible formats...',
+      assets: 'Assets', coverImage: 'Cover image', preview: 'Preview', changeArtwork: 'Change artwork',
+      dropCover: 'Drag & drop cover art or', browseFiles: 'browse local files', coverHint: '1000x1000px JPG/PNG recommended',
+      audioDemo: 'Audio demo (WAV/MP3/FLAC)', noAudioChosen: 'No audio chosen', pause: 'Pause', listen: 'Listen',
+      browse: 'Browse', mainZip: 'Main file (ZIP package)', autoBreakdown: 'Auto-breakdown active',
+      noFileSelected: 'No file selected (.zip)', browseZip: 'Browse ZIP', readingZip: 'Reading folders inside the ZIP file...',
+      identifiedFolders: 'Folders identified in ZIP', contents: 'Contents breakdown',
+      totalFiles: 'Total files', resetDefault: 'Reset default',
+      contentsDesc: 'Customize the components and quantities in this SoundKit. This information appears on the details page.',
+      autoSync: 'Automatic sync', removeItem: 'Remove item', addComponent: 'Add component to SoundKit',
+      loginRequired: 'Sign in before publishing a SoundKit.',
+      requiredFields: 'Fill in the required fields: title, price and description.',
+      zipReadError: 'Could not read the folders inside the ZIP file. Adjust the values manually below.',
+      activeTags: 'Active selected tags',
+      customTagPlaceholder: 'Type a custom tag (e.g. ACID, GLITCH)...',
+      addTag: 'Add tag',
+      resetBreakdownHint: 'Restore suggested components for this category',
+      componentPlaceholder: 'Component name (e.g. 808s, Kicks, Serum Leads...)',
+      quantity: 'Qty',
+      cancelDraft: 'Cancel draft',
+      taxonomy: 'Tags and organization',
+      addCustomTags: 'Add custom tags',
+      suggestedTags: 'Suggested tags (click to select)',
+      publishLoading: 'Publishing...',
+      publishFailed: 'Failed to publish the kit to the server.',
+      progressStarting: 'Starting upload to the server...',
+      progressCover: '1/4: Uploading cover image...',
+      progressDemo: '2/4: Uploading demo audio and processing waveform...',
+      progressPackage: '3/4: Uploading ZIP package...',
+      progressSaving: '4/4: Saving the SoundKit to the database...',
+      foldersDetected: '✓ {count} folder(s) detected in ZIP: {summary} • Total: {total} files',
+      filesDetected: '✓ {count} file(s) detected in ZIP.',
+      publishKitButton: 'Publish Kit',
+    },
+    app: {
+      renderErrorTitle: 'Something went wrong rendering this area', unexpectedError: 'An unexpected error occurred.',
+      reload: 'Reload view', catalogLoadWarning: 'Failed to load SoundKits from the server:',
+      signedIn: 'Signed in successfully', loggedOut: 'Session ended. You are in visitor mode.',
+      accountCreatedLogin: 'Account created successfully! Sign in with your email and password.',
+      accountCreatedContinue: 'Account created successfully! Sign in to continue.',
+      noKitSelected: 'No SoundKit selected', publishPrompt: 'Publish your own kits to view and preview them here.',
+      publishFirst: 'Publish first kit',
     },
   },
 };

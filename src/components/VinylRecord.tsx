@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../context/LanguageContext';
 
 interface VinylRecordProps {
   isPlaying: boolean;
@@ -19,6 +20,7 @@ export default function VinylRecord({
   showTonearm = true,
   className = '',
 }: VinylRecordProps) {
+  const { t } = useLanguage();
   // Dimensions map
   const sizeMap = {
     sm: {
@@ -74,7 +76,7 @@ export default function VinylRecord({
       className={`relative select-none flex items-center justify-center ${sizeMap.container} ${className} ${
         onTogglePlay ? 'cursor-pointer group' : ''
       }`}
-      title={isPlaying ? 'Pausar prévia' : 'Ouvir prévia no vinil'}
+      title={isPlaying ? t.catalog.pausePreview : t.catalog.listenOnVinyl}
     >
       {/* Vinyl Disc Body with microgrooves and specular sheen */}
       <div

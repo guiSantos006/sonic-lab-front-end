@@ -1,6 +1,7 @@
 import { Kit } from '../types';
 import { X, Trash2, CheckCircle2, DollarSign } from 'lucide-react';
 import React, { useState } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 
 interface CartModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export function CartModal({
   onRemoveFromCart,
   onCheckout,
 }: CartModalProps) {
+  const { t, language } = useLanguage();
   const [email, setEmail] = useState('');
   const [hasCheckedOut, setHasCheckedOut] = useState(false);
 
@@ -51,26 +53,28 @@ export function CartModal({
           <div className="py-12 text-center flex flex-col items-center gap-4">
             <CheckCircle2 className="w-16 h-16 text-emerald-500 animate-bounce" />
             <h3 className="font-sans text-xl font-extrabold uppercase tracking-tight text-primary">
-              Order Complete!
+              {t.modals.orderComplete}
             </h3>
             <p className="font-sans text-sm text-neutral-500 dark:text-neutral-400 max-w-[280px]">
-              Purchased sounds have been added directly to your **Profile Dashboard** list under "My Kits". Check your inbox for files!
+              {t.modals.purchaseAdded}
             </p>
           </div>
         ) : (
           <>
             <div>
               <h2 className="font-sans text-xl font-extrabold uppercase tracking-tight text-primary">
-                Shopping Cart
+                {t.modals.shoppingCart}
               </h2>
               <p className="font-mono text-xs text-neutral-400 uppercase tracking-widest mt-1">
-                {cartKits.length} {cartKits.length === 1 ? 'asset' : 'assets'} ready
+                {cartKits.length} {cartKits.length === 1
+                  ? (language === 'pt' ? 'item pronto' : 'asset ready')
+                  : t.modals.ready}
               </p>
             </div>
 
             {cartKits.length === 0 ? (
               <div className="py-12 text-center text-neutral-400 text-sm">
-                Your cart is empty. Add some packs in the Catalog!
+                {t.modals.emptyCart}
               </div>
             ) : (
               <>
@@ -89,7 +93,7 @@ export function CartModal({
                             {item.title}
                           </h4>
                           <p className="font-sans text-[10px] text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
-                            By {item.creator}
+                            {t.modals.by} {item.creator}
                           </p>
                         </div>
                       </div>
@@ -101,7 +105,7 @@ export function CartModal({
                         <button
                           onClick={() => onRemoveFromCart(item.id)}
                           className="text-neutral-400 hover:text-black dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 p-1 rounded transition-colors"
-                          title="Remover"
+                          title={t.modals.remove}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -113,7 +117,7 @@ export function CartModal({
                 {/* Total value */}
                 <div className="border-t border-black dark:border-neutral-700 pt-4 flex justify-between items-center">
                   <span className="font-sans text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                    Grand Total:
+                    {t.modals.grandTotal}:
                   </span>
                   <span className="font-mono text-lg font-extrabold text-primary">
                     ${total.toFixed(2)}
@@ -123,13 +127,13 @@ export function CartModal({
                 {/* Checkout form */}
                 <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                   <label htmlFor="checkout-email" className="font-mono text-[10px] uppercase tracking-wider text-neutral-600 dark:text-neutral-400 block">
-                    Receive download link at:
+                    {t.modals.receiveLink}
                   </label>
                   <input
                     id="checkout-email"
                     type="email"
                     required
-                    placeholder="e.g. producer@soniclab.com"
+                    placeholder={t.modals.emailPlaceholder}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 text-black dark:text-white focus:border-black dark:focus:border-white p-2.5 font-sans text-xs outline-none focus:ring-0"
@@ -139,7 +143,7 @@ export function CartModal({
                     className="w-full bg-black dark:bg-white text-white dark:text-black hover:opacity-90 transition-opacity font-mono text-xs font-bold py-3 uppercase tracking-widest mt-2 flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <DollarSign className="w-4 h-4" />
-                    Complete checkout
+                    {t.modals.checkout}
                   </button>
                 </form>
               </>
@@ -159,9 +163,24 @@ interface InfoModalProps {
 }
 
 export function InfoModal({ isOpen, title, onClose, topic }: InfoModalProps) {
+  const { t, language } = useLanguage();
   if (!isOpen) return null;
 
   const getContent = () => {
+    if (language === 'pt') {
+      switch (topic) {
+        case 'Terms of Service':
+          return 'Bem-vindo ao SONIC_LAB. Ao usar nosso site, você concorda com os termos abaixo. Os kits adquiridos são licenciados para uso livre de royalties, permitindo uso não exclusivo em produções musicais no mundo todo. Revenda ou distribuição dos arquivos individuais ou presets separadamente é proibida.';
+        case 'Privacy Policy':
+          return 'Sua privacidade é importante no SONIC_LAB. Coletamos seu e-mail para distribuir arquivos e verificar seu cadastro. Não rastreamos nem vendemos seu histórico de navegação ou compras. Todas as transações são processadas em ambiente seguro de demonstração.';
+        case 'Contact Team':
+          return 'Entre em contato! Para parcerias, curadoria personalizada ou solicitações de licença:\n\nEmail: contact@soniclab.dev\nEndereço: Sonic Lab Studios, Berlin, Germany.';
+        case 'System Support':
+          return 'Precisa de ajuda para baixar seus arquivos? Confira sua caixa de spam e confirme o e-mail usado na compra.\n\nFormatos: WAV estéreo 24-Bit / 44.1 kHz, presets Serum e arquivos .ZIP.';
+        default:
+          return `Informações sobre ${topic} no SONIC_LAB. Todos os sistemas operacionais.`;
+      }
+    }
     switch (topic) {
       case 'Terms of Service':
         return `Welcome to SONIC_LAB. By using our website, you agree to comply with and be bound by the following brutalist standards. All kits purchased are licensed under royalty-free usage, granting you a non-exclusive license to use these assets in your musical work worldwide. Re-sale or distribution of individual audio files or presets as standalone resources is strictly prohibited.`;
@@ -187,7 +206,12 @@ export function InfoModal({ isOpen, title, onClose, topic }: InfoModalProps) {
         </button>
 
         <h2 className="font-sans text-lg font-extrabold uppercase tracking-tight text-primary border-b border-neutral-100 dark:border-neutral-800 pb-2">
-          {title}
+          {language === 'pt'
+            ? (topic === 'Terms of Service' ? 'Termos de serviço'
+              : topic === 'Privacy Policy' ? 'Política de privacidade'
+              : topic === 'Contact Team' ? 'Contatar equipe'
+              : topic === 'System Support' ? 'Suporte do sistema' : title)
+            : title}
         </h2>
 
         <p className="font-sans text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed whitespace-pre-wrap">
@@ -198,7 +222,7 @@ export function InfoModal({ isOpen, title, onClose, topic }: InfoModalProps) {
           onClick={onClose}
           className="mt-2 w-full bg-black dark:bg-white text-white dark:text-black hover:opacity-90 transition-opacity font-mono text-xs py-2.5 uppercase tracking-wider cursor-pointer"
         >
-          Acknowledged
+          {t.modals.acknowledged}
         </button>
       </div>
     </div>

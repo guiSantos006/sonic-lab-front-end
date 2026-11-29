@@ -18,6 +18,7 @@ import { Kit } from '../types';
 import { audioPlayer } from '../utils/audioPlayer';
 import Waveform from './Waveform';
 import VinylRecord from './VinylRecord';
+import { useLanguage } from '../context/LanguageContext';
 
 interface GlobalAudioPlayerProps {
   activeKit: Kit | null;
@@ -45,6 +46,7 @@ export default function GlobalAudioPlayer({
   onAddToCart,
   isKitInCart,
 }: GlobalAudioPlayerProps) {
+  const { t } = useLanguage();
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(30);
   const [volume, setVolume] = useState(0.85);
@@ -117,7 +119,7 @@ export default function GlobalAudioPlayer({
           handleSeek(pct);
         }}
         className="absolute -top-1 left-0 right-0 h-1.5 bg-neutral-200 dark:bg-neutral-800 cursor-pointer group z-10"
-        title="Arrastar para avançar/voltar"
+        title={t.player.seek}
       >
         <div
           className="h-full bg-primary transition-all duration-75 relative"
@@ -171,7 +173,7 @@ export default function GlobalAudioPlayer({
           <button
             onClick={() => onTogglePlay(activeKit)}
             className="w-9 h-9 rounded-full bg-black dark:bg-white text-white dark:text-black flex items-center justify-center active:scale-95 cursor-pointer shadow-sm"
-            aria-label={isPlaying ? 'Pausar' : 'Reproduzir'}
+            aria-label={isPlaying ? t.player.pause : t.player.play}
           >
             {isPlaying ? (
               <Pause className="w-4 h-4 fill-current" />
@@ -187,7 +189,7 @@ export default function GlobalAudioPlayer({
                 ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 border-neutral-300 dark:border-neutral-700'
                 : 'bg-black dark:bg-white text-white dark:text-black border-black dark:border-white'
             }`}
-            title={isKitInCart ? 'No carrinho' : `Adicionar por $${activeKit.price}`}
+            title={isKitInCart ? t.player.inCart : `${t.player.addFor} $${activeKit.price}`}
           >
             {isKitInCart ? (
               <Check className="w-3.5 h-3.5" />
@@ -202,8 +204,8 @@ export default function GlobalAudioPlayer({
           <button
             onClick={onClose}
             className="p-1.5 text-neutral-400 hover:text-black dark:hover:text-white transition-colors cursor-pointer"
-            title="Fechar reprodutor"
-            aria-label="Fechar reprodutor"
+            title={t.player.close}
+            aria-label={t.player.close}
           >
             <X className="w-4 h-4" />
           </button>
@@ -242,7 +244,7 @@ export default function GlobalAudioPlayer({
               <button
                 onClick={() => onViewDetails(activeKit.id)}
                 className="font-mono text-[9px] text-neutral-400 hover:text-black dark:hover:text-white uppercase flex items-center gap-0.5 hover:underline cursor-pointer"
-                title="Ver kit completo"
+                title={t.player.viewKit}
               >
                 <ExternalLink className="w-2.5 h-2.5" />
               </button>
@@ -272,7 +274,7 @@ export default function GlobalAudioPlayer({
               {isKitInCart ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline text-[10px]">No Carrinho</span>
+                  <span className="hidden sm:inline text-[10px]">{t.player.inCart}</span>
                 </>
               ) : (
                 <>
@@ -292,8 +294,8 @@ export default function GlobalAudioPlayer({
             <button
               onClick={() => handleSkip(-10)}
               className="p-1.5 text-neutral-500 hover:text-black dark:hover:text-white transition-colors cursor-pointer"
-              title="Voltar 10s"
-              aria-label="Voltar 10 segundos"
+              title={t.player.back10}
+              aria-label={t.player.back10}
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -301,8 +303,8 @@ export default function GlobalAudioPlayer({
             <button
               onClick={() => onTogglePlay(activeKit)}
               className="w-9 h-9 rounded-full bg-black dark:bg-white text-white dark:text-black flex items-center justify-center hover:opacity-90 transition-transform active:scale-95 cursor-pointer shadow-sm"
-              aria-label={isPlaying ? 'Pausar' : 'Reproduzir'}
-              title={isPlaying ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)'}
+              aria-label={isPlaying ? t.player.pause : t.player.play}
+              title={isPlaying ? t.player.pause : t.player.play}
             >
               {isPlaying ? (
                 <Pause className="w-4 h-4 fill-current" />
@@ -314,8 +316,8 @@ export default function GlobalAudioPlayer({
             <button
               onClick={() => handleSkip(10)}
               className="p-1.5 text-neutral-500 hover:text-black dark:hover:text-white transition-colors cursor-pointer"
-              title="Avançar 10s"
-              aria-label="Avançar 10 segundos"
+              title={t.player.forward10}
+              aria-label={t.player.forward10}
             >
               <RotateCw className="w-3.5 h-3.5" />
             </button>
@@ -327,8 +329,8 @@ export default function GlobalAudioPlayer({
                   ? 'text-black dark:text-white font-bold'
                   : 'text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200'
               }`}
-              title={isLoop ? 'Loop Ativado' : 'Ativar Loop'}
-              aria-label="Alternar Loop"
+              title={isLoop ? t.player.loopOn : t.player.loopOff}
+              aria-label={t.player.toggleLoop}
             >
               <Repeat className="w-3.5 h-3.5" />
             </button>
@@ -373,7 +375,7 @@ export default function GlobalAudioPlayer({
               onClick={handleToggleMute}
               onMouseEnter={() => setShowVolumeSlider(true)}
               className="p-1.5 text-neutral-500 hover:text-black dark:hover:text-white transition-colors cursor-pointer"
-              title={isMuted ? 'Desmutar' : 'Mutar'}
+              title={isMuted ? t.player.unmute : t.player.mute}
             >
               {isMuted || volume === 0 ? (
                 <VolumeX className="w-4 h-4 text-red-500" />
@@ -406,8 +408,8 @@ export default function GlobalAudioPlayer({
           <button
             onClick={onClose}
             className="p-1.5 text-neutral-400 hover:text-black dark:hover:text-white transition-colors cursor-pointer ml-1"
-            title="Fechar reprodutor"
-            aria-label="Fechar reprodutor"
+            title={t.player.close}
+            aria-label={t.player.close}
           >
             <X className="w-4 h-4" />
           </button>

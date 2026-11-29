@@ -152,11 +152,11 @@ export default function AuthSwitch({
     setActiveTooltipField(null);
 
     if (!forgotEmail.trim()) {
-      triggerValidationError('forgotEmail', 'Preencha este campo.', forgotEmailRef);
+      triggerValidationError('forgotEmail', authT.fillThisField, forgotEmailRef);
       return;
     }
     if (!forgotEmail.includes('@')) {
-      triggerValidationError('forgotEmail', 'Insira um endereço de e-mail válido.', forgotEmailRef);
+      triggerValidationError('forgotEmail', authT.validEmailRequired, forgotEmailRef);
       return;
     }
 
@@ -165,11 +165,11 @@ export default function AuthSwitch({
       const responseMsg = await apiForgotPassword({ email: forgotEmail.trim() });
       setForgotSuccess(
         responseMsg ||
-          'E-mail de recuperação enviado com sucesso! Verifique sua caixa de entrada no Mailtrap.'
+          authT.recoveryEmailSent
       );
     } catch (err: unknown) {
       setForgotError(
-        err instanceof Error ? err.message : 'Falha ao solicitar recuperação de senha.'
+        err instanceof Error ? err.message : authT.recoveryRequestFailed
       );
     } finally {
       setForgotLoading(false);
@@ -227,7 +227,7 @@ export default function AuthSwitch({
     } catch (err: unknown) {
       setResetLoading(false);
       setResetError(
-        err instanceof Error ? err.message : 'Falha ao redefinir a senha. Token inválido ou expirado.'
+        err instanceof Error ? err.message : authT.resetFailed
       );
     }
   };
@@ -289,7 +289,7 @@ export default function AuthSwitch({
       console.error('Sign-in error:', err);
       setLoginLoading(false);
       setLoginError(
-        err instanceof Error ? err.message : 'Falha na autenticação via API.'
+        err instanceof Error ? err.message : authT.apiAuthFailed
       );
     }
   };
@@ -350,7 +350,7 @@ export default function AuthSwitch({
       console.error('Sign-up error:', err);
       setRegLoading(false);
       setRegError(
-        err instanceof Error ? err.message : 'Falha ao registrar conta no back-end.'
+        err instanceof Error ? err.message : authT.apiRegisterFailed
       );
     }
   };
@@ -358,7 +358,7 @@ export default function AuthSwitch({
   // Social Sign-In Helper
   const handleSocialAction = async (provider: string) => {
     setLoginError(
-      `Login social via ${provider} não está disponível neste ambiente. Utilize seu e-mail e senha cadastrados.`
+      `${provider}: ${authT.socialUnavailable}`
     );
   };
 

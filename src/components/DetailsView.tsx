@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import VinylRecord from './VinylRecord';
 import Waveform from './Waveform';
 import { audioPlayer } from '../utils/audioPlayer';
+import { useLanguage } from '../context/LanguageContext';
 
 interface DetailsViewProps {
   kit: Kit;
@@ -20,6 +21,7 @@ export default function DetailsView({
   onBuyNow,
   isInCart
 }: DetailsViewProps) {
+  const { t } = useLanguage();
   // Playback States
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -134,7 +136,7 @@ export default function DetailsView({
           className="flex items-center gap-2 font-mono text-xs text-neutral-500 hover:text-black dark:hover:text-white hover:underline cursor-pointer transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
-          Back to list
+          {t.details.back}
         </button>
       </div>
 
@@ -146,7 +148,7 @@ export default function DetailsView({
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
             onClick={handlePlayToggle}
-            title={isPlaying ? 'Pausar reprodução' : 'Clique para reproduzir prévia'}
+            title={isPlaying ? t.details.pausePreview : t.details.clickToListen}
           >
             {/* 1. Base Album Artwork Cover (Visible alone on initial state; blurs to background on play) */}
             <div className="absolute inset-0 w-full h-full overflow-hidden bg-neutral-950">
@@ -221,9 +223,9 @@ export default function DetailsView({
               />
               <span>
                 {isPlaying
-                  ? '33 RPM PLAYING'
+                  ? t.details.playing
                   : isHovered
-                  ? 'CLIQUE PARA OUVIR'
+                  ? t.details.clickToListen
                   : 'SOUND KIT'}
               </span>
             </div>
@@ -238,7 +240,7 @@ export default function DetailsView({
               {!isPlaying && isHovered && (
                 <div className="bg-black/85 text-white backdrop-blur-md px-4 py-2 rounded-full border border-white/20 shadow-2xl flex items-center gap-2 font-mono text-xs uppercase tracking-wider transform -translate-y-8 animate-fade-in">
                   <Play className="w-3.5 h-3.5 fill-current text-white" />
-                  <span>Ouvir Prévia</span>
+                  <span>{t.details.listenPreview}</span>
                 </div>
               )}
 
@@ -259,7 +261,7 @@ export default function DetailsView({
               </span>
             )}
             <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[9px] sm:text-[10px] text-neutral-600 dark:text-neutral-400 uppercase font-bold tracking-wider">
-              {kit.royaltyFree ? 'ROYALTY FREE' : 'PERSONAL LICENSE'}
+              {kit.royaltyFree ? t.details.royaltyFree : t.details.personalLicense}
             </span>
             {kit.fileSize && (
               <span className="border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 px-2.5 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[9px] sm:text-[10px] text-neutral-600 dark:text-neutral-400 uppercase font-bold tracking-wider">
@@ -285,7 +287,7 @@ export default function DetailsView({
           {/* Header titles */}
           <div>
             <span className="font-mono text-xs text-neutral-400 font-bold uppercase tracking-widest block mb-2">
-              BY {kit.creator}
+              {t.details.by} {kit.creator}
             </span>
             <h1 className="font-sans text-2xl sm:text-3xl md:text-4xl font-extrabold text-primary tracking-tighter leading-tight mb-3 sm:mb-4 uppercase">
               {kit.title}
@@ -300,7 +302,7 @@ export default function DetailsView({
               <div className="flex justify-between items-center">
                 <span className="font-mono text-[9px] sm:text-[10px] uppercase font-bold tracking-widest text-black dark:text-white flex items-center gap-1.5">
                   <Volume2 className="w-3.5 h-3.5" />
-                  Demo Preview
+                  {t.details.demoPreview}
                 </span>
                 <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 font-medium tabular-nums" id="time-display">
                   {formatClock(currentTime)} / {formatClock(duration)}
@@ -311,7 +313,7 @@ export default function DetailsView({
                 <button
                   onClick={handlePlayToggle}
                   className="w-11 h-11 sm:w-12 sm:h-12 min-w-11 min-h-11 flex-shrink-0 bg-black dark:bg-white text-white dark:text-black hover:opacity-90 flex items-center justify-center transition-opacity focus:outline-none cursor-pointer rounded-none shadow-sm"
-                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  aria-label={isPlaying ? t.player.pause : t.player.play}
                   id="play-btn"
                 >
                   {isPlaying ? (
@@ -348,11 +350,11 @@ export default function DetailsView({
           <div className="space-y-3 sm:space-y-4">
             <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-2">
               <h2 className="font-mono text-xs font-bold text-neutral-400 uppercase tracking-widest">
-                Contents Breakdown
+                {t.details.contents}
               </h2>
               {kit.fileCount && (
                 <span className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 font-semibold">
-                  {kit.category === 'preset_bank' ? `${kit.fileCount} Presets` : `${kit.fileCount} Total Files`}
+                  {kit.category === 'preset_bank' ? `${kit.fileCount} ${t.details.presets}` : `${kit.fileCount} ${t.details.totalFiles}`}
                 </span>
               )}
             </div>
@@ -370,7 +372,7 @@ export default function DetailsView({
               </ul>
             ) : null}
             <p className="font-sans text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed mt-4">
-              {kit.description || 'No description provided.'}
+              {kit.description || t.details.noDescription}
             </p>
           </div>
 
@@ -385,14 +387,14 @@ export default function DetailsView({
               }`}
             >
               <ShoppingCart className="w-4 h-4" />
-              {isInCart ? 'In Shopping Cart' : 'Add to Cart'}
+              {isInCart ? t.details.inCart : t.details.addToCart}
             </button>
             <button
               onClick={() => onBuyNow(kit)}
               className="w-full min-h-12 border border-black dark:border-white/30 text-black dark:text-white bg-white dark:bg-transparent hover:bg-neutral-50 dark:hover:bg-white/10 py-3.5 px-4 sm:px-6 font-sans text-xs font-bold uppercase tracking-wider flex justify-center items-center gap-2 cursor-pointer transition-colors"
             >
               <CreditCard className="w-4 h-4" />
-              Buy Now (Express)
+              {t.details.buyNow}
             </button>
           </div>
 

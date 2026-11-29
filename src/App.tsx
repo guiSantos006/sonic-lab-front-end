@@ -35,9 +35,13 @@ import DetailsView from './components/DetailsView';
 import ProfileView from './components/ProfileView';
 import LoginView from './components/LoginView';
 import RegisterView from './components/RegisterView';
+import { useLanguage } from './context/LanguageContext';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
+  errorTitle: string;
+  unexpectedError: string;
+  reloadLabel: string;
 }
 
 interface ErrorBoundaryState {
@@ -65,9 +69,9 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
       return (
         <div className="w-full max-w-xl mx-auto my-16 p-6 border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-center space-y-4 shadow-xl">
           <div className="w-3 h-3 rounded-full bg-amber-500 mx-auto" />
-          <h3 className="font-sans text-base font-bold text-primary">Algo deu errado ao renderizar esta área</h3>
+          <h3 className="font-sans text-base font-bold text-primary">{this.props.errorTitle}</h3>
           <p className="text-xs text-neutral-500 font-mono">
-            {this.state.error?.message || 'Ocorreu uma falha inesperada.'}
+            {this.state.error?.message || this.props.unexpectedError}
           </p>
           <button
             onClick={() => {
@@ -76,7 +80,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             }}
             className="px-4 py-2 bg-black dark:bg-white text-white dark:text-black text-xs font-mono uppercase font-bold cursor-pointer"
           >
-            Recarregar visualização
+            {this.props.reloadLabel}
           </button>
         </div>
       );
@@ -119,6 +123,7 @@ const isDemoMockKit = (k: Kit): boolean => {
 };
 
 export default function App() {
+  const { t } = useLanguage();
   // Navigation States
   const [currentView, setCurrentView] = useState<ViewType>('home');
   const [selectedKitId, setSelectedKitId] = useState<string>('');
@@ -443,7 +448,7 @@ export default function App() {
       };
     });
     setIsLoggedIn(true);
-    triggerNotification('Logado com Êxito');
+    triggerNotification(t.app.signedIn);
     setIsAuthModalOpen(false);
   };
 
@@ -455,7 +460,7 @@ export default function App() {
     setProfile(DEFAULT_PROFILE);
     localStorage.removeItem('sonic_lab_auth');
     localStorage.removeItem('sonic_lab_profile');
-    triggerNotification('Sessão encerrada com sucesso. Você está em modo visitante.');
+    triggerNotification(t.app.loggedOut);
     handleNavigate('home');
   };
 
@@ -553,9 +558,9 @@ export default function App() {
   // Called when user registers a new account successfully
   const handleRegisterSuccess = (email: string) => {
     setRegisteredEmail(email);
-    setLoginSuccessNotice('Conta criada com sucesso! Faça login com seu e-mail e senha.');
+    setLoginSuccessNotice(t.app.accountCreatedLogin);
     setAuthModalMode('login');
-    triggerNotification('Conta criada com sucesso! Faça login para continuar.');
+    triggerNotification(t.app.accountCreatedContinue);
   };
 
   const handleSelectKitDetails = (id: string) => {
@@ -631,7 +636,7 @@ export default function App() {
               <button
                 onClick={() => setNotification(null)}
                 className="hover:bg-neutral-800 p-0.5 rounded shrink-0 cursor-pointer"
-                title="Fechar"
+                title={t.auth.close}
               >
                 <X className="w-4 h-4 text-white" />
               </button>
@@ -659,7 +664,11 @@ export default function App() {
         {/* Main Container workspace with smooth transitions and margins */}
         <main className="flex-grow w-full max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 py-4 sm:py-6 mb-16 relative z-10">
           {/* Content routing rendering with ErrorBoundary and smooth transition */}
-          <ErrorBoundary>
+          <ErrorBoundary
+            errorTitle={t.app.renderErrorTitle}
+            unexpectedError={t.app.unexpectedError}
+            reloadLabel={t.app.reload}
+          >
             <AnimatePresence initial={false}>
               <motion.div
                 key={currentView === 'details' ? `details-${selectedKitId}` : currentView}
@@ -709,13 +718,13 @@ export default function App() {
                     />
                   ) : (
                     <div className="py-24 text-center border-2 border-dashed border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center gap-4">
-                      <h3 className="font-sans text-lg font-bold uppercase text-primary">Nenhum Sound Kit selecionado</h3>
-                      <p className="font-sans text-xs text-neutral-500 max-w-sm">Publique seus próprios kits na plataforma para visualizá-los e ouvi-los aqui.</p>
+                      <h3 className="font-sans text-lg font-bold uppercase text-primary">{t.app.noKitSelected}</h3>
+                      <p className="font-sans text-xs text-neutral-500 max-w-sm">{t.app.publishPrompt}</p>
                       <button
                         onClick={() => handleNavigate('sell')}
                         className="px-6 py-2.5 bg-black dark:bg-white text-white dark:text-black font-mono text-xs uppercase font-bold tracking-wider cursor-pointer"
                       >
-                        + Publicar Primeiro Kit
+                        + {t.app.publishFirst}
                       </button>
                     </div>
                   )

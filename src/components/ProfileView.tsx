@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { apiDeleteSoundKit } from '../utils/soundKitService';
 import { rememberUserName } from '../utils/authService';
+import { useLanguage } from '../context/LanguageContext';
 
 interface ProfileViewProps {
   profile: UserProfile;
@@ -25,6 +26,7 @@ export default function ProfileView({
   onDeleteKit,
 }: ProfileViewProps) {
   const { theme, setTheme } = useTheme();
+  const { t } = useLanguage();
 
   // Tabs "My Kits" | "For Sale" | "Settings"
   const [activeTab, setActiveTab] = useState<'my_kits' | 'for_sale' | 'settings'>('my_kits');
@@ -77,14 +79,14 @@ export default function ProfileView({
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 2 * 1024 * 1024) {
-        onShowNotification('Image size must be smaller than 2MB');
+        onShowNotification(t.profile.imageTooLarge);
         return;
       }
       const reader = new FileReader();
       reader.onload = (event) => {
         if (event.target?.result) {
           setAvatar(event.target.result as string);
-          onShowNotification('New profile photo prepared. Click "Save Info" to apply.');
+          onShowNotification(t.profile.newPhoto);
         }
       };
       reader.readAsDataURL(file);
@@ -106,18 +108,18 @@ export default function ProfileView({
     const file = e.dataTransfer.files?.[0];
     if (file) {
       if (!file.type.startsWith('image/')) {
-        onShowNotification('Please drop an image file (PNG/JPG)');
+        onShowNotification(t.profile.imageFile);
         return;
       }
       if (file.size > 2 * 1024 * 1024) {
-        onShowNotification('Image size must be smaller than 2MB');
+        onShowNotification(t.profile.imageTooLarge);
         return;
       }
       const reader = new FileReader();
       reader.onload = (event) => {
         if (event.target?.result) {
           setAvatar(event.target.result as string);
-          onShowNotification('New profile photo prepared. Click "Save Info" to apply.');
+          onShowNotification(t.profile.newPhoto);
         }
       };
       reader.readAsDataURL(file);
@@ -127,7 +129,7 @@ export default function ProfileView({
   const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim()) {
-      onShowNotification('Preencha o campo de nome de exibição.');
+      onShowNotification(t.profile.nameRequired);
       return;
     }
     const cleanName = username.trim().toUpperCase().replace(/\s+/g, '_');
@@ -143,7 +145,7 @@ export default function ProfileView({
       avatar: avatar
     });
     setIsEditing(false);
-    onShowNotification('Profile changes saved successfully');
+    onShowNotification(t.profile.changesSaved);
   };
 
   const startDownload = (e: React.MouseEvent, id: string, title: string) => {
@@ -151,11 +153,11 @@ export default function ProfileView({
     if (downloadingId) return;
 
     setDownloadingId(id);
-    onShowNotification(`Extracting audio tracks for ${title}...`);
+    onShowNotification(`${t.profile.extracting}: ${title}...`);
 
     setTimeout(() => {
       setDownloadingId(null);
-      onShowNotification(`Downloaded COMPLETE: ${title}.zip is saved.`);
+      onShowNotification(`${t.profile.downloaded}: ${title}.zip`);
     }, 2000);
   };
 
@@ -174,7 +176,7 @@ export default function ProfileView({
             className={`w-24 h-24 md:w-32 md:h-32 rounded-full overflow-hidden border border-black dark:border-white bg-neutral-100 dark:bg-neutral-800 flex-shrink-0 relative group transition-all duration-200 ${
               isEditing ? 'cursor-pointer hover:scale-[1.02] border-dashed border-2 ring-1 ring-neutral-300 dark:ring-neutral-600 hover:ring-black dark:hover:ring-white' : ''
             } ${isDragging ? 'bg-neutral-200 dark:bg-neutral-700 ring-2 ring-black dark:ring-white border-solid' : ''}`}
-            title={isEditing ? 'Click or drop image to upload new avatar' : undefined}
+            title={isEditing ? t.profile.avatarUploadHint : undefined}
           >
             <img
               src={isEditing ? avatar : profile.avatar}
@@ -223,7 +225,7 @@ export default function ProfileView({
           {isEditing ? (
             <form onSubmit={handleUpdate} noValidate className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="block font-mono text-[9px] text-neutral-400 uppercase font-bold">New Display Name</label>
+                <label className="block font-mono text-[9px] text-neutral-400 uppercase font-bold">{t.profile.newDisplayName}</label>
                 <input
                   type="text"
                   required
@@ -233,7 +235,7 @@ export default function ProfileView({
                 />
               </div>
               <div className="space-y-1">
-                <label className="block font-mono text-[9px] text-neutral-400 uppercase font-bold">Location</label>
+                <label className="block font-mono text-[9px] text-neutral-400 uppercase font-bold">{t.profile.location}</label>
                 <input
                   type="text"
                   value={location}
@@ -243,7 +245,7 @@ export default function ProfileView({
               </div>
 
               <div className="space-y-1 md:col-span-2">
-                <label className="block font-mono text-[9px] text-neutral-400 uppercase font-bold">Bio summary description</label>
+                <label className="block font-mono text-[9px] text-neutral-400 uppercase font-bold">{t.profile.bioSummary}</label>
                 <textarea
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
@@ -258,14 +260,14 @@ export default function ProfileView({
                   className="bg-black dark:bg-white text-white dark:text-black hover:opacity-90 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  Save Info
+                  {t.profile.saveInfo}
                 </button>
                 <button
                   type="button"
                   onClick={cancelEditing}
                   className="border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 cursor-pointer"
                 >
-                  Cancel
+                  {t.profile.cancel}
                 </button>
               </div>
             </form>
@@ -286,7 +288,7 @@ export default function ProfileView({
                   className="bg-black dark:bg-white text-white dark:text-black px-5 py-2.5 hover:opacity-90 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer rounded-none"
                 >
                   <Edit3 className="w-4 h-4 text-current" />
-                  Edit Profile
+                  {t.profile.editProfile}
                 </button>
               </div>
 
@@ -308,7 +310,7 @@ export default function ProfileView({
               : 'border-b-2 border-transparent text-neutral-400 dark:text-neutral-500 hover:text-black dark:hover:text-white'
           }`}
         >
-          My Kits {purchasedKits.length > 0 && `(${purchasedKits.length})`}
+          {t.profile.myKits} {purchasedKits.length > 0 && `(${purchasedKits.length})`}
         </button>
         <button
           onClick={() => setActiveTab('for_sale')}
@@ -318,7 +320,7 @@ export default function ProfileView({
               : 'border-b-2 border-transparent text-neutral-400 dark:text-neutral-500 hover:text-black dark:hover:text-white'
           }`}
         >
-          For Sale {creatorKits.length > 0 && `(${creatorKits.length})`}
+          {t.profile.forSale} {creatorKits.length > 0 && `(${creatorKits.length})`}
         </button>
         <button
           onClick={() => setActiveTab('settings')}
@@ -328,7 +330,7 @@ export default function ProfileView({
               : 'border-b-2 border-transparent text-neutral-400 dark:text-neutral-500 hover:text-black dark:hover:text-white'
           }`}
         >
-          Settings
+          {t.profile.settings}
         </button>
       </div>
 
@@ -338,17 +340,17 @@ export default function ProfileView({
           <div className="flex flex-col gap-6">
             <div className="flex justify-between items-center pb-2 border-b border-neutral-100 dark:border-neutral-800">
               <h2 className="font-sans text-lg font-bold uppercase tracking-tight text-primary">
-                Purchased Kits & Licenses
+                {t.profile.purchased}
               </h2>
               <span className="font-mono text-[9px] text-neutral-400 uppercase tracking-widest font-bold">
-                Lifetime Royalty-Free Downloads Granted
+                {t.profile.lifetime}
               </span>
             </div>
 
             {purchasedKits.length === 0 ? (
               <div className="py-16 text-center border-2 border-dashed border-neutral-200 dark:border-neutral-800 text-neutral-400 dark:text-neutral-500 text-sm font-sans flex flex-col items-center gap-1.5 justify-center">
-                <span>You have not purchased any products yet.</span>
-                <span className="text-xs text-neutral-400 dark:text-neutral-500 font-mono">Licenses will automatically register upon sandbox payment checkout.</span>
+                <span>{t.profile.noPurchases}</span>
+                <span className="text-xs text-neutral-400 dark:text-neutral-500 font-mono">{t.profile.licenseNotice}</span>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -389,7 +391,7 @@ export default function ProfileView({
                         className={`text-neutral-400 dark:text-neutral-500 hover:text-black dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 p-1 rounded-none transition-colors ${
                           downloadingId === item.id ? 'animate-bounce text-black dark:text-white' : ''
                         }`}
-                        title="Download ZIP"
+                        title={t.profile.downloadZip}
                       >
                         <Download className="w-4 h-4 text-current" />
                       </button>
@@ -422,17 +424,17 @@ export default function ProfileView({
           <div className="flex flex-col gap-6 animate-fade-in">
             <div className="flex justify-between items-center pb-2 border-b border-neutral-100 dark:border-neutral-800">
               <h2 className="font-sans text-lg font-bold uppercase tracking-tight text-primary">
-                Active Listings
+                {t.profile.activeListings}
               </h2>
               <span className="font-mono text-[9px] text-neutral-400 uppercase tracking-widest font-bold">
-                Your uploaded catalogs and preset expansions
+                {t.profile.listingsSubtitle}
               </span>
             </div>
 
             {creatorKits.length === 0 ? (
               <div className="py-16 text-center border-2 border-dashed border-neutral-200 dark:border-neutral-800 text-neutral-400 text-sm font-sans flex flex-col items-center gap-1.5 justify-center">
-                <span>You don't have any items for sale yet.</span>
-                <span className="text-xs text-neutral-400 font-mono">Click "Sell" in the menu above to publish your first expansion kit!</span>
+                <span>{t.profile.noListings}</span>
+                <span className="text-xs text-neutral-400 font-mono">{t.profile.sellNotice}</span>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -450,7 +452,7 @@ export default function ProfileView({
                         referrerPolicy="no-referrer"
                       />
                       <div className="absolute top-2 right-2 bg-black dark:bg-white text-white dark:text-black px-2 py-0.5 font-mono text-[9px] font-bold">
-                        ACTIVE
+                        {t.profile.active}
                       </div>
                     </div>
 
@@ -466,18 +468,18 @@ export default function ProfileView({
                           <button
                             onClick={async (e) => {
                               e.stopPropagation();
-                              if (window.confirm(`Deseja desativar o SoundKit "${item.title}" no MongoDB?`)) {
+                              if (window.confirm(`${t.profile.deactivateConfirm}\n"${item.title}"`)) {
                                 try {
                                   await apiDeleteSoundKit(item.id);
                                   onDeleteKit(item.id);
-                                  onShowNotification(`SoundKit "${item.title}" desativado com sucesso (DELETE /soundkits/${item.id}).`);
+                                  onShowNotification(`${t.profile.deactivatedSuccess} "${item.title}"`);
                                 } catch (err: any) {
                                   onShowNotification(`Erro ao desativar: ${err.message}`);
                                 }
                               }
                             }}
                             className="p-1 text-neutral-400 hover:text-red-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded transition-colors cursor-pointer"
-                            title="Desativar kit (DELETE /soundkits/{id})"
+                            title={t.profile.deactivateKit}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -491,7 +493,7 @@ export default function ProfileView({
                       </span>
                       {item.fileCount && (
                         <span className="font-mono text-[9px] text-neutral-400 dark:text-neutral-400 border border-neutral-200 dark:border-neutral-700 px-1.5 py-0.5 uppercase bg-neutral-50 dark:bg-neutral-800 font-bold">
-                          {item.fileCount} FILES
+                          {item.fileCount} {t.profile.files}
                         </span>
                       )}
                     </div>
@@ -506,7 +508,7 @@ export default function ProfileView({
         {activeTab === 'settings' && (
           <div className="max-w-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-6 space-y-8 animate-fade-in">
             <h3 className="font-sans text-lg font-bold border-b border-neutral-100 dark:border-neutral-800 pb-2 uppercase tracking-tight text-primary">
-              Preferências da Conta
+              {t.profile.accountPreferences}
             </h3>
 
             {/* Global Theme Switcher Preference Card */}
@@ -515,14 +517,14 @@ export default function ProfileView({
                 <div className="space-y-0.5">
                   <h4 className="font-sans text-sm font-bold text-neutral-800 dark:text-neutral-100 flex items-center gap-2">
                     {theme === 'dark' ? <Moon className="w-4 h-4 text-amber-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
-                    Aparência do Tema
+                    {t.profile.themeAppearance}
                   </h4>
                   <p className="font-sans text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                    Alterne entre os modos Claro e Escuro. As preferências são salvas automaticamente no seu navegador.
+                    {t.profile.themeDescription}
                   </p>
                 </div>
                 <span className="font-mono text-[10px] uppercase font-bold px-2 py-0.5 border border-neutral-300 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200">
-                  {theme === 'dark' ? 'MODO ESCURO ATIVO' : 'MODO CLARO ATIVO'}
+                  {theme === 'dark' ? t.profile.darkActive : t.profile.lightActive}
                 </span>
               </div>
 
@@ -533,7 +535,7 @@ export default function ProfileView({
                   onClick={() => {
                     if (theme !== 'light') {
                       setTheme('light');
-                      onShowNotification('Modo Claro ativado');
+                      onShowNotification(t.profile.lightActive);
                     }
                   }}
                   className={`py-3 px-4 border font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all ${
@@ -543,7 +545,7 @@ export default function ProfileView({
                   }`}
                 >
                   <Sun className="w-4 h-4 text-amber-500" />
-                  Modo Claro
+                  {t.profile.lightMode}
                 </button>
                 <button
                   type="button"
@@ -551,7 +553,7 @@ export default function ProfileView({
                   onClick={() => {
                     if (theme !== 'dark') {
                       setTheme('dark');
-                      onShowNotification('Modo Escuro ativado');
+                      onShowNotification(t.profile.darkActive);
                     }
                   }}
                   className={`py-3 px-4 border font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all ${
@@ -561,7 +563,7 @@ export default function ProfileView({
                   }`}
                 >
                   <Moon className="w-4 h-4 text-amber-400" />
-                  Modo Escuro
+                  {t.profile.darkMode}
                 </button>
               </div>
             </div>
@@ -578,10 +580,10 @@ export default function ProfileView({
               <div className="space-y-0.5">
                 <label htmlFor="email-notifs" className="font-sans text-sm font-bold text-neutral-800 dark:text-neutral-200 cursor-pointer flex items-center gap-1.5">
                   <Mail className="w-4 h-4 text-neutral-500" />
-                  Email Notifications
+                  {t.profile.emailNotifications}
                 </label>
                 <p className="font-sans text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                  Receive an automated email alert every time a sound designer purchases one of your uploaded packs or comments on your profile.
+                  {t.profile.emailNotificationsDesc}
                 </p>
               </div>
             </div>
@@ -598,10 +600,10 @@ export default function ProfileView({
               <div className="space-y-0.5">
                 <label htmlFor="two-factor" className="font-sans text-sm font-bold text-neutral-800 dark:text-neutral-200 cursor-pointer flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-neutral-500" />
-                  Two-Factor Authentication (2FA)
+                  {t.profile.twoFactor}
                 </label>
                 <p className="font-sans text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                  Enforce secure sign-in triggers to safeguard your listed library funds and digital payouts.
+                  {t.profile.twoFactorDesc}
                 </p>
               </div>
             </div>
@@ -609,7 +611,7 @@ export default function ProfileView({
             {/* Currency switcher dropdown */}
             <div className="space-y-2">
               <label className="block font-mono text-[10px] uppercase font-bold text-neutral-400">
-                Default Payout Currency
+                {t.profile.payoutCurrency}
               </label>
               <select
                 value={currency}
@@ -622,7 +624,7 @@ export default function ProfileView({
                 <option value="BRL">BRL (R$)</option>
               </select>
               <p className="font-sans text-[11px] text-neutral-400 mt-1">
-                Conversions will default to daily sandbox index exchange rates during payout checks.
+                {t.profile.payoutDescription}
               </p>
             </div>
           </div>

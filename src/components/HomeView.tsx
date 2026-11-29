@@ -7,6 +7,14 @@ import Waveform from './Waveform';
 import { audioPlayer } from '../utils/audioPlayer';
 import { useLanguage } from '../context/LanguageContext';
 
+const HERO_PHRASES: string[] = [
+  'drum kits.',
+  'sample packs.',
+  'sound design.',
+  'serum banks.',
+  'music production.',
+];
+
 interface HomeViewProps {
   kits: Kit[];
   onSelectKit: (id: string) => void;
@@ -89,19 +97,13 @@ export default function HomeView({
     <div className="w-full flex flex-col gap-16 md:gap-24">
       {/* Hero Header */}
       <header className="w-full py-10 sm:py-16 md:py-24 max-w-[1440px] mx-auto flex flex-col items-center justify-center text-center px-4 animate-fade-in">
-        <h1 className="font-sans text-3xl sm:text-5xl md:text-7xl font-extrabold max-w-[950px] mb-6 sm:mb-8 text-primary tracking-tighter uppercase leading-tight flex flex-col items-center">
+        <h1 className="w-full font-sans text-3xl sm:text-5xl md:text-7xl font-extrabold max-w-[950px] mb-6 sm:mb-8 text-primary tracking-tighter uppercase leading-tight flex flex-col items-center">
           <span className="block mb-1 sm:mb-2">{t.home.heroTitlePrefix}</span>
           <MorphingText
-            texts={[
-              'production.',
-              'drum kits.',
-              'sample packs.',
-              'serum presets.',
-              'sound design.',
-            ]}
+            texts={HERO_PHRASES}
             morphTime={1.5}
             cooldownTime={0.8}
-            className="h-10 sm:h-16 md:h-20 w-full max-w-[900px] text-3xl sm:text-5xl md:text-7xl text-neutral-500 dark:text-neutral-400 font-extrabold tracking-tighter uppercase text-center"
+            className="h-10 sm:h-16 md:h-20 w-full max-w-[900px] whitespace-nowrap text-[clamp(1.125rem,6.3vw,4.5rem)] text-neutral-500 dark:text-neutral-400 font-extrabold tracking-tighter uppercase text-center"
           />
         </h1>
         <p className="font-sans text-sm sm:text-base md:text-lg text-neutral-500 dark:text-neutral-400 max-w-[600px] mb-8 sm:mb-10 leading-relaxed font-normal px-2">
@@ -129,10 +131,10 @@ export default function HomeView({
         <div className="flex justify-between items-end mb-8 border-b border-neutral-200 dark:border-neutral-800 pb-4">
           <div>
             <h2 className="font-sans text-2xl md:text-3xl font-extrabold text-primary uppercase tracking-tight">
-              Drum Kits
+              {t.home.drumKitsTitle}
             </h2>
             <p className="font-mono text-[10px] text-neutral-400 uppercase tracking-widest mt-1">
-              Engineered percussion packs
+              {t.home.drumKitsSubtitle}
             </p>
           </div>
           <button
@@ -148,16 +150,16 @@ export default function HomeView({
           <div className="py-14 text-center border-2 border-dashed border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center gap-3 bg-neutral-50/50 dark:bg-neutral-900/30">
             <Headphones className="w-8 h-8 text-neutral-400" />
             <h3 className="font-sans text-sm font-bold uppercase tracking-tight text-neutral-700 dark:text-neutral-300">
-              Nenhum Drum Kit cadastrado
+              {t.home.noDrumKits}
             </h3>
             <p className="font-sans text-xs text-neutral-500 max-w-xs">
-              Adicione os sons e kits autorais da sua equipe para exibi-los aqui no catálogo.
+              {t.home.noDrumKitsDesc}
             </p>
             <button
               onClick={() => onNavigate('sell')}
               className="mt-1 px-4 py-2 bg-black dark:bg-white text-white dark:text-black font-mono text-[11px] uppercase font-bold tracking-wider cursor-pointer hover:opacity-90"
             >
-              + Publicar Sound Kit
+              {t.home.publishSoundKit}
             </button>
           </div>
         ) : (
@@ -205,7 +207,7 @@ export default function HomeView({
                       />
                       {idx === 0 && (
                         <div className="absolute top-2.5 left-2.5 bg-black dark:bg-white text-white dark:text-black px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wide z-30">
-                          New
+                          {t.home.newBadge}
                         </div>
                       )}
 
@@ -217,7 +219,7 @@ export default function HomeView({
                             ? 'bg-black text-white dark:bg-white dark:text-black scale-105'
                             : 'bg-black/80 text-white dark:bg-white/90 dark:text-black opacity-90 md:opacity-0 md:group-hover:opacity-100 hover:scale-110'
                         }`}
-                        title={isPlaying ? 'Pausar prévia' : 'Ouvir no vinil'}
+                        title={isPlaying ? t.catalog.pausePreview : t.catalog.listenOnVinyl}
                       >
                         {isPlaying ? (
                           <Pause className="w-4 h-4 fill-current" />
@@ -238,7 +240,7 @@ export default function HomeView({
                       </p>
                     </div>
                     <span className="font-mono text-[10px] border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-neutral-600 dark:text-neutral-400 whitespace-nowrap bg-neutral-50 dark:bg-neutral-900">
-                      {item.fileCount ? `${item.fileCount} Files` : 'Drum Kit'}
+                      {item.fileCount ? `${item.fileCount} ${t.catalog.files}` : t.catalog.drumKit}
                     </span>
                   </div>
                 </article>
@@ -253,10 +255,10 @@ export default function HomeView({
         <div className="flex justify-between items-end mb-8 border-b border-neutral-200 dark:border-neutral-800 pb-4">
           <div>
             <h2 className="font-sans text-2xl md:text-3xl font-extrabold text-primary uppercase tracking-tight">
-              Sample Packs
+              {t.home.samplePacksTitle}
             </h2>
             <p className="font-mono text-[10px] text-neutral-400 uppercase tracking-widest mt-1">
-              Melodics, vocal chops & SFX loops
+              {t.home.samplePacksSubtitle}
             </p>
           </div>
           <div className="flex gap-2">
@@ -275,16 +277,16 @@ export default function HomeView({
           <div className="py-14 text-center border-2 border-dashed border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center gap-3 bg-neutral-50/50 dark:bg-neutral-900/30">
             <Volume2 className="w-8 h-8 text-neutral-400" />
             <h3 className="font-sans text-sm font-bold uppercase tracking-tight text-neutral-700 dark:text-neutral-300">
-              Nenhum Sample Pack cadastrado
+              {t.home.noSamplePacks}
             </h3>
             <p className="font-sans text-xs text-neutral-500 max-w-xs">
-              Adicione suas próprias melodias, loops e texturas autorais na plataforma.
+              {t.home.noSamplePacksDesc}
             </p>
             <button
               onClick={() => onNavigate('sell')}
               className="mt-1 px-4 py-2 bg-black dark:bg-white text-white dark:text-black font-mono text-[11px] uppercase font-bold tracking-wider cursor-pointer hover:opacity-90"
             >
-              + Publicar Sample Pack
+              {t.home.publishSamplePack}
             </button>
           </div>
         ) : (
@@ -342,7 +344,7 @@ export default function HomeView({
                     </h3>
                     <div className="flex flex-wrap items-center gap-1.5 mb-2">
                       <span className="font-mono text-[9px] text-neutral-400 capitalize tracking-wide leading-none truncate max-w-[180px]">
-                        By {item.creator.toLowerCase()}
+                        {t.catalog.by} {item.creator.toLowerCase()}
                       </span>
                       {item.tags.slice(0, 2).map((tag) => (
                         <span
@@ -408,10 +410,10 @@ export default function HomeView({
         <div className="flex justify-between items-end mb-8 border-b border-neutral-200 dark:border-neutral-800 pb-4">
           <div>
             <h2 className="font-sans text-2xl md:text-3xl font-extrabold text-primary uppercase tracking-tight">
-              Preset Banks
+              {t.home.presetBanksTitle}
             </h2>
             <p className="font-mono text-[10px] text-neutral-400 uppercase tracking-widest mt-1">
-              Wavetables and presets for modern synthesizers
+              {t.home.presetBanksSubtitle}
             </p>
           </div>
           <button
@@ -427,16 +429,16 @@ export default function HomeView({
           <div className="py-14 text-center border-2 border-dashed border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center gap-3 bg-neutral-50/50 dark:bg-neutral-900/30">
             <span className="font-mono text-xs uppercase tracking-widest text-neutral-400 font-bold">FXP / NKS / WAVETABLES</span>
             <h3 className="font-sans text-sm font-bold uppercase tracking-tight text-neutral-700 dark:text-neutral-300">
-              Nenhum Preset Bank cadastrado
+              {t.home.noPresetBanks}
             </h3>
             <p className="font-sans text-xs text-neutral-500 max-w-xs">
-              Disponibilize seus próprios presets de Serum, Vital ou sintetizadores autorais.
+              {t.home.noPresetBanksDesc}
             </p>
             <button
               onClick={() => onNavigate('sell')}
               className="mt-1 px-4 py-2 bg-black dark:bg-white text-white dark:text-black font-mono text-[11px] uppercase font-bold tracking-wider cursor-pointer hover:opacity-90"
             >
-              + Publicar Presets
+              {t.home.publishPresetBank}
             </button>
           </div>
         ) : (
@@ -481,10 +483,10 @@ export default function HomeView({
             >
               <Plus className="w-8 h-8 mb-3 animate-pulse" />
               <span className="font-mono text-xs uppercase tracking-widest font-extrabold">
-                + Novo Kit
+                {t.home.newPreset}
               </span>
               <span className="font-mono text-[9px] text-neutral-400 uppercase tracking-widest mt-1">
-                Publicar novos presets autorais
+                {t.home.publishPresetsDesc}
               </span>
             </div>
           </div>

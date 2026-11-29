@@ -43,6 +43,7 @@ import {
 import { getAuthToken, isValidAuthSession } from '../utils/authService';
 import { audioPlayer } from '../utils/audioPlayer';
 import { storeKitAudioBlob } from '../utils/audioStorage';
+import { useLanguage } from '../context/LanguageContext';
 
 interface SellViewProps {
   onPublish: (kit: Kit) => void;
@@ -51,7 +52,18 @@ interface SellViewProps {
   isLoggedIn?: boolean;
 }
 
+type SellFormError =
+  | { kind: 'translation'; key: 'loginRequired' | 'requiredFields' | 'publishFailed' }
+  | { kind: 'backend'; message: string };
+
+type ZipAnalysisNotice =
+  | { kind: 'folders'; count: number; summary: string; totalFiles: number }
+  | { kind: 'files'; count: number };
+
+type UploadProgressKey = 'starting' | 'cover' | 'demo' | 'package' | 'saving';
+
 export default function SellView({ onPublish, onNavigate, creatorName, isLoggedIn = false }: SellViewProps) {
+  const { t } = useLanguage();
   // Form fields state
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<'drum_kit' | 'sample_pack' | 'preset_bank' | 'midi_kit'>('drum_kit');
@@ -177,8 +189,8 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
 
   // ZIP Inspection & Auto-Population State
   const [isAnalyzingZip, setIsAnalyzingZip] = useState(false);
-  const [zipAnalysisNotice, setZipAnalysisNotice] = useState<string | null>(null);
-  const [zipAnalysisError, setZipAnalysisError] = useState<string | null>(null);
+  const [zipAnalysisNotice, setZipAnalysisNotice] = useState<ZipAnalysisNotice | null>(null);
+  const [zipAnalysisError, setZipAnalysisError] = useState(false);
   const [zipDetectedFolders, setZipDetectedFolders] = useState<ZipFolderBreakdown[]>([]);
 
   // Automatically read folders and files from uploaded ZIP
@@ -191,7 +203,6 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
     const isZip = file.name.toLowerCase().endsWith('.zip') || file.type.includes('zip');
     if (isZip) {
       setIsAnalyzingZip(true);
-      setZipAnalysisNotice('Lendo pastas e arquivos do arquivo ZIP...');
       try {
         const result = await analyzeZipContents(file);
         if (result.folders.length > 0) {
@@ -204,17 +215,22 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
           setHasManuallyEditedBreakdown(true);
           setZipDetectedFolders(result.folders);
           const summary = result.folders.map((f) => `${f.folderName} (${f.count})`).join(', ');
-          setZipAnalysisNotice(`✓ ${result.folders.length} pasta(s) detectada(s) no ZIP: ${summary} • Total: ${result.totalFiles} arquivos`);
+          setZipAnalysisNotice({
+            kind: 'folders',
+            count: result.folders.length,
+            summary,
+            totalFiles: result.totalFiles,
+          });
         } else if (result.totalFiles > 0) {
           setBreakdownItems([
             { id: `zip-root-${Date.now()}`, name: 'One-Shots / Samples', count: result.totalFiles },
           ]);
           setZipDetectedFolders([{ folderName: 'One-Shots / Samples', count: result.totalFiles }]);
-          setZipAnalysisNotice(`✓ Detectados ${result.totalFiles} arquivos no arquivo ZIP.`);
+          setZipAnalysisNotice({ kind: 'files', count: result.totalFiles });
         }
       } catch (err) {
         console.warn('Erro ao inspecionar ZIP:', err);
-        setZipAnalysisError('Não foi possível ler as pastas internas do arquivo ZIP. Os valores podem ser ajustados manualmente abaixo.');
+        setZipAnalysisError(true);
       } finally {
         setIsAnalyzingZip(false);
       }
@@ -223,7 +239,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
 
   // Uploading & processing progress state
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgressStep, setUploadProgressStep] = useState<string | null>(null);
+  const [uploadProgressStep, setUploadProgressStep] = useState<UploadProgressKey | null>(null);
 
   // Backend connectivity status
   const [backendStatus, setBackendStatus] = useState<{ online: boolean; checked: boolean; url: string }>(() => ({
@@ -236,7 +252,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
   const [dragOver, setDragOver] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [lastPublishedKit, setLastPublishedKit] = useState<Kit | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<SellFormError | null>(null);
   const [autoFilledNotice, setAutoFilledNotice] = useState<string | null>(null);
 
   // File Inputs references
@@ -399,18 +415,18 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
     e.preventDefault();
 
     if (!isLoggedIn || !isValidAuthSession() || !getAuthToken()) {
-      setFormError('Faça login na sua conta antes de publicar um SoundKit no servidor.');
+      setFormError({ kind: 'translation', key: 'loginRequired' });
       return;
     }
 
     if (!title.trim() || !price || !description.trim()) {
-      setFormError('Preencha os campos obrigatórios: Título, Preço e Descrição.');
+      setFormError({ kind: 'translation', key: 'requiredFields' });
       return;
     }
 
     setFormError(null);
     setIsUploading(true);
-    setUploadProgressStep('Iniciando envio para o servidor...');
+    setUploadProgressStep('starting');
 
     try {
       let resolvedCoverUrl: string | undefined = undefined;
@@ -421,14 +437,14 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
 
       // 1. Upload Cover to Spring Boot / S3 if a file was chosen
       if (coverFile) {
-        setUploadProgressStep('1/4: Enviando arte de capa (/soundkits/uploads/cover)...');
+        setUploadProgressStep('cover');
         const uploadedCoverPath = await apiUploadCover(coverFile);
         resolvedCoverUrl = resolveAssetUrl(uploadedCoverPath);
       }
 
       // 2. Upload Demo Audio & Extract Java Waveform
       if (demoFile) {
-        setUploadProgressStep('2/4: Enviando áudio demo e extraindo waveform (/soundkits/uploads/demo)...');
+        setUploadProgressStep('demo');
         resolvedDemoData = await apiUploadDemo(demoFile);
         if (resolvedDemoData?.url) {
           resolvedDemoData = {
@@ -440,7 +456,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
 
       // 3. Upload Sample Package (ZIP) to S3
       if (packageFile) {
-        setUploadProgressStep('3/4: Enviando pacote ZIP (/soundkits/uploads/package)...');
+        setUploadProgressStep('package');
         const pkgRes = await apiUploadPackage([packageFile]);
         if (pkgRes.fileUrl) {
           resolvedFileUrl = resolveAssetUrl(pkgRes.fileUrl);
@@ -466,7 +482,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
       }
 
       // 4. Create SoundKit in Backend MongoDB
-      setUploadProgressStep('4/4: Salvando registro do SoundKit no banco (/soundkits)...');
+      setUploadProgressStep('saving');
       const backendType = categoryToBackendType(category);
       const safeCreator =
         creatorName && !creatorName.includes('@') ? creatorName.trim().toUpperCase() : 'PRODUCER';
@@ -511,7 +527,9 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
       onPublish(publishedKit);
       setIsSuccess(true);
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : 'Erro ao publicar o kit no servidor.');
+      setFormError(err instanceof Error
+        ? { kind: 'backend', message: err.message }
+        : { kind: 'translation', key: 'publishFailed' });
     } finally {
       setIsUploading(false);
       setUploadProgressStep(null);
@@ -541,15 +559,25 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
     setLastPublishedKit(null);
   };
 
+  const progressLabel = uploadProgressStep
+    ? {
+        starting: t.sell.progressStarting,
+        cover: t.sell.progressCover,
+        demo: t.sell.progressDemo,
+        package: t.sell.progressPackage,
+        saving: t.sell.progressSaving,
+      }[uploadProgressStep]
+    : '';
+
   return (
     <div className="w-full max-w-3xl mx-auto px-4 py-8 md:py-12 animate-fade-in">
       {/* Upper Title Section */}
       <header className="mb-8 text-center relative">
         <h1 className="font-sans text-4xl md:text-5xl font-extrabold text-primary mb-2 uppercase tracking-tighter leading-none">
-          Publicar SoundKit
+          {t.sell.title}
         </h1>
         <p className="font-sans text-sm text-neutral-500 dark:text-neutral-400 max-w-md mx-auto">
-          Envie seus pacotes de samples, drum kits ou presets para o catálogo ativo da plataforma.
+          {t.sell.subtitle}
         </p>
       </header>
 
@@ -559,7 +587,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
           <div className="flex items-center gap-2">
             <LogIn className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
-              <strong>Atenção:</strong> Você está em modo visitante. Para associar o SoundKit ao seu perfil de produtor no MongoDB, faça login.
+              {t.sell.visitorWarning}
             </span>
           </div>
           <button
@@ -567,7 +595,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
             onClick={() => onNavigate('login')}
             className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-mono text-[11px] font-bold uppercase tracking-wider shrink-0 cursor-pointer"
           >
-            Entrar / Cadastrar
+            {t.sell.loginOrRegister}
           </button>
         </div>
       )}
@@ -579,10 +607,10 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
           </div>
           <div className="space-y-1.5">
             <h2 className="font-sans text-2xl font-extrabold uppercase tracking-tight text-primary">
-              SoundKit Publicado com Sucesso!
+              {t.sell.publishedTitle}
             </h2>
             <p className="font-sans text-xs text-neutral-500 dark:text-neutral-400 max-w-md mx-auto">
-              "{lastPublishedKit.title}" foi registrado no sistema e já está disponível para audição, visualização no catálogo e gerenciamento no seu perfil.
+              "{lastPublishedKit.title}" {t.sell.publishedDesc}
             </p>
           </div>
 
@@ -593,21 +621,21 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
               className="bg-black dark:bg-white text-white dark:text-black px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer hover:opacity-90"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Ver no Catálogo</span>
+              <span>{t.sell.viewCatalog}</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('profile')}
               className="border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider bg-white dark:bg-neutral-800 text-black dark:text-white cursor-pointer"
             >
-              <span>Meus Kits (Perfil)</span>
+              <span>{t.sell.myKits}</span>
             </button>
             <button
               type="button"
               onClick={handleResetForm}
               className="text-neutral-500 hover:text-black dark:hover:text-white font-mono text-xs underline cursor-pointer px-3 py-2"
             >
-              Publicar Outro Kit
+              {t.sell.publishAnother}
             </button>
           </div>
         </div>
@@ -615,7 +643,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
         <form onSubmit={handlePublishSubmit} className="space-y-12">
           {formError && (
             <div className="p-4 bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-900 text-red-800 dark:text-red-300 font-mono text-xs flex items-center justify-between">
-              <span>{formError}</span>
+              <span>{formError.kind === 'backend' ? formError.message : t.sell[formError.key]}</span>
               <button
                 type="button"
                 onClick={() => setFormError(null)}
@@ -629,26 +657,26 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
           {isUploading && uploadProgressStep && (
             <div className="p-4 bg-neutral-100 dark:bg-neutral-950 border border-black dark:border-white font-mono text-xs flex items-center gap-3">
               <Activity className="w-4 h-4 text-emerald-500 animate-spin shrink-0" />
-              <span className="text-neutral-800 dark:text-neutral-200">{uploadProgressStep}</span>
+              <span className="text-neutral-800 dark:text-neutral-200">{progressLabel}</span>
             </div>
           )}
           
           {/* Metadata Section */}
           <section className="space-y-6">
             <h2 className="font-sans text-lg font-bold border-b border-neutral-200 dark:border-neutral-800 pb-2 uppercase tracking-tight text-primary">
-              1. Metadata
+              1. {t.sell.metadata}
             </h2>
 
             {/* Title */}
             <div className="space-y-2">
               <label className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400" htmlFor="kit_title">
-                Kit Title
+                {t.sell.kitTitle}
               </label>
               <input
                 required
                 id="kit_title"
                 type="text"
-                placeholder="e.g. TR-808 Analog Stems"
+                placeholder={t.sell.titlePlaceholder}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full bg-transparent border-b border-neutral-300 dark:border-neutral-700 text-black dark:text-white focus:border-black dark:focus:border-white p-3 font-sans text-sm transition-colors outline-none focus:ring-0"
@@ -658,7 +686,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
             {/* Category selection radio list */}
             <div className="space-y-2">
               <label className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400">
-                Category
+                {t.sell.category}
               </label>
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 sm:gap-6">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -669,7 +697,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                     onChange={() => handleCategoryChange('drum_kit')}
                     className="text-black dark:text-white border-neutral-400 dark:border-neutral-600 focus:ring-black bg-transparent w-4 h-4 cursor-pointer"
                   />
-                  <span className="font-mono text-xs uppercase text-neutral-800 dark:text-neutral-200">Drum Kit</span>
+                  <span className="font-mono text-xs uppercase text-neutral-800 dark:text-neutral-200">{t.sell.drumKit}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -679,7 +707,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                     onChange={() => handleCategoryChange('sample_pack')}
                     className="text-black dark:text-white border-neutral-400 dark:border-neutral-600 focus:ring-black bg-transparent w-4 h-4 cursor-pointer"
                   />
-                  <span className="font-mono text-xs uppercase text-neutral-800 dark:text-neutral-200">Sample Pack</span>
+                  <span className="font-mono text-xs uppercase text-neutral-800 dark:text-neutral-200">{t.sell.samplePack}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -689,7 +717,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                     onChange={() => handleCategoryChange('preset_bank')}
                     className="text-black dark:text-white border-neutral-400 dark:border-neutral-600 focus:ring-black bg-transparent w-4 h-4 cursor-pointer"
                   />
-                  <span className="font-mono text-xs uppercase text-neutral-800 dark:text-neutral-200">Serum Bank</span>
+                  <span className="font-mono text-xs uppercase text-neutral-800 dark:text-neutral-200">{t.sell.serumBank}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -699,7 +727,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                     onChange={() => handleCategoryChange('midi_kit')}
                     className="text-black dark:text-white border-neutral-400 dark:border-neutral-600 focus:ring-black bg-transparent w-4 h-4 cursor-pointer"
                   />
-                  <span className="font-mono text-xs uppercase text-neutral-800 dark:text-neutral-200">MIDI Kit</span>
+                  <span className="font-mono text-xs uppercase text-neutral-800 dark:text-neutral-200">{t.sell.midiKit}</span>
                 </label>
               </div>
             </div>
@@ -707,7 +735,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
             {/* Price */}
             <div className="space-y-2 max-w-xs">
               <label className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400" htmlFor="price">
-                Price (USD)
+                {t.sell.price}
               </label>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 flex items-center pl-3 font-mono text-xs text-neutral-400">$</span>
@@ -728,13 +756,13 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
             {/* Description text area */}
             <div className="space-y-2">
               <label className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400" htmlFor="description">
-                Description
+                {t.sell.description}
               </label>
               <textarea
                 required
                 id="description"
                 rows={4}
-                placeholder="Describe the sonic characteristics, synthesizers used, contents & compatibility formats..."
+                placeholder={t.sell.descriptionPlaceholder}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-black dark:text-white focus:border-black dark:focus:border-white p-3 font-sans text-xs outline-none transition-all placeholder:text-neutral-400 dark:placeholder:text-neutral-500 resize-y"
@@ -745,13 +773,13 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
           {/* Core Assets section */}
           <section className="space-y-6">
             <h2 className="font-sans text-lg font-bold border-b border-neutral-200 dark:border-neutral-800 pb-2 uppercase tracking-tight text-primary">
-              2. Assets
+              2. {t.sell.assets}
             </h2>
 
             {/* Dotted cover photo dragging area */}
             <div className="space-y-2">
               <span className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400">
-                Cover Image
+                {t.sell.coverImage}
               </span>
               <div
                 onDragOver={onDragOverHandler}
@@ -771,7 +799,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                     />
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                       <span className="font-mono text-[10px] text-white uppercase tracking-wider font-extrabold">
-                        Change Artwork
+                        {t.sell.changeArtwork}
                       </span>
                     </div>
                   </div>
@@ -779,10 +807,10 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                   <>
                     <Image className="w-12 h-12 text-neutral-300 dark:text-neutral-600 group-hover:text-black dark:group-hover:text-white transition-colors mb-3" />
                     <p className="font-sans text-xs text-neutral-600 dark:text-neutral-300 group-hover:text-black dark:group-hover:text-white transition-colors">
-                      Drag & drop cover art or <span className="underline font-bold">browse local files</span>
+                      {t.sell.dropCover} <span className="underline font-bold">{t.sell.browseFiles}</span>
                     </p>
                     <p className="font-mono text-[9px] text-neutral-400 mt-1">
-                      1000x1000px JPG/PNG recommended
+                      {t.sell.coverHint}
                     </p>
                   </>
                 )}
@@ -802,11 +830,11 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
               {/* MP3 / WAV demo */}
               <div className="space-y-2">
                 <span className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400">
-                  Audio Demo (WAV/MP3/FLAC)
+                  {t.sell.audioDemo}
                 </span>
                 <div className="border border-neutral-200 dark:border-neutral-800 p-3 bg-white dark:bg-neutral-900 hover:border-black dark:hover:border-white transition-colors flex items-center justify-between">
                   <span className="font-sans text-xs text-neutral-500 dark:text-neutral-400 truncate mr-4">
-                    {demoFileName || 'No audio chosen'}
+                    {demoFileName || t.sell.noAudioChosen}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
                     {demoFile && (
@@ -814,14 +842,14 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                         type="button"
                         onClick={handleToggleDemoPreview}
                         className="cursor-pointer font-mono text-[10px] border border-black dark:border-white px-2.5 py-1 bg-black dark:bg-white text-white dark:text-black font-bold uppercase transition-colors flex items-center gap-1 shadow-sm"
-                        title={isPlayingDemoPreview ? 'Pausar prévia do áudio' : 'Ouvir arquivo selecionado'}
+                        title={isPlayingDemoPreview ? t.sell.pause : t.sell.listen}
                       >
                         {isPlayingDemoPreview ? (
                           <Pause className="w-3 h-3 fill-current" />
                         ) : (
                           <Play className="w-3 h-3 fill-current" />
                         )}
-                        <span>{isPlayingDemoPreview ? 'Pausar' : 'Ouvir'}</span>
+                        <span>{isPlayingDemoPreview ? t.sell.pause : t.sell.listen}</span>
                       </button>
                     )}
                     <button
@@ -829,7 +857,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                       onClick={() => audioInputRef.current?.click()}
                       className="cursor-pointer font-mono text-[10px] border border-black dark:border-neutral-600 px-3 py-1 bg-white dark:bg-neutral-800 text-black dark:text-white hover:bg-neutral-50 dark:hover:bg-neutral-700 font-bold uppercase transition-colors"
                     >
-                      Browse
+                      {t.sell.browse}
                     </button>
                   </div>
                   <input
@@ -855,11 +883,11 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400">
-                    Main File (ZIP Package)
+                    {t.sell.mainZip}
                   </span>
                   {zipFileName && (
                     <span className="font-mono text-[9px] text-emerald-600 dark:text-emerald-400 font-bold uppercase">
-                      Auto-Breakdown Ativo
+                      {t.sell.autoBreakdown}
                     </span>
                   )}
                 </div>
@@ -867,7 +895,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                   <div className="flex items-center gap-2 truncate mr-4">
                     <FileArchive className="w-4 h-4 text-neutral-400 shrink-0" />
                     <span className="font-sans text-xs text-neutral-700 dark:text-neutral-300 truncate">
-                      {zipFileName || 'No file selected (.zip)'}
+                      {zipFileName || t.sell.noFileSelected}
                     </span>
                   </div>
                   <button
@@ -875,7 +903,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                     onClick={() => zipInputRef.current?.click()}
                     className="cursor-pointer font-mono text-[10px] border border-black dark:border-neutral-600 px-3 py-1 bg-white dark:bg-neutral-800 text-black dark:text-white hover:bg-neutral-50 dark:hover:bg-neutral-700 font-bold uppercase transition-colors shrink-0"
                   >
-                    Browse ZIP
+                    {t.sell.browseZip}
                   </button>
                   <input
                     ref={zipInputRef}
@@ -894,20 +922,27 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                 {isAnalyzingZip && (
                   <div className="p-2.5 bg-neutral-100 dark:bg-neutral-800/60 border border-neutral-300 dark:border-neutral-700 font-mono text-xs text-neutral-600 dark:text-neutral-300 flex items-center gap-2 animate-pulse">
                     <Activity className="w-3.5 h-3.5 animate-spin text-black dark:text-white shrink-0" />
-                    <span>Lendo pastas internas do arquivo ZIP...</span>
+                    <span>{t.sell.readingZip}</span>
                   </div>
                 )}
 
                 {zipAnalysisNotice && !isAnalyzingZip && (
                   <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 font-mono text-[11px] text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
                     <FolderCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <span className="break-words">{zipAnalysisNotice}</span>
+                    <span className="break-words">
+                      {zipAnalysisNotice.kind === 'folders'
+                        ? t.sell.foldersDetected
+                            .replace('{count}', String(zipAnalysisNotice.count))
+                            .replace('{summary}', zipAnalysisNotice.summary)
+                            .replace('{total}', String(zipAnalysisNotice.totalFiles))
+                        : t.sell.filesDetected.replace('{count}', String(zipAnalysisNotice.count))}
+                    </span>
                   </div>
                 )}
 
                 {zipAnalysisError && !isAnalyzingZip && (
                   <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 font-mono text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2">
-                    <span>{zipAnalysisError}</span>
+                    <span>{t.sell.zipReadError}</span>
                   </div>
                 )}
 
@@ -915,7 +950,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                 {zipDetectedFolders.length > 0 && !isAnalyzingZip && (
                   <div className="space-y-1.5 pt-1">
                     <span className="font-mono text-[9px] uppercase font-bold text-neutral-400 block">
-                      Pastas Identificadas no ZIP ({zipDetectedFolders.length}):
+                      {t.sell.identifiedFolders} ({zipDetectedFolders.length}):
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {zipDetectedFolders.map((f) => (
@@ -942,25 +977,25 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
           <section className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-2 gap-2">
               <h2 className="font-sans text-lg font-bold uppercase tracking-tight text-primary">
-                3. Contents Breakdown (Detalhamento do Conteúdo)
+                3. {t.sell.contents}
               </h2>
               <div className="flex items-center gap-2.5">
                 <span className="font-mono text-[10px] text-neutral-500 uppercase">
-                  Total Arquivos: <strong className="text-black dark:text-white">{breakdownItems.reduce((acc, cur) => acc + (typeof cur.count === 'number' ? cur.count : parseInt(String(cur.count), 10) || 0), 0)}</strong>
+                  {t.sell.totalFiles}: <strong className="text-black dark:text-white">{breakdownItems.reduce((acc, cur) => acc + (typeof cur.count === 'number' ? cur.count : parseInt(String(cur.count), 10) || 0), 0)}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={handleResetBreakdownToCategory}
                   className="font-mono text-[10px] text-neutral-500 hover:text-black dark:hover:text-white underline cursor-pointer"
-                  title="Restaurar componentes sugeridos para a categoria"
+                  title={t.sell.resetBreakdownHint}
                 >
-                  Restaurar padrão
+                  {t.sell.resetDefault}
                 </button>
               </div>
             </div>
 
             <p className="font-sans text-xs text-neutral-500 dark:text-neutral-400">
-              Personalize exatamente quais componentes e quantidades de arquivos fazem parte deste SoundKit. Essas informações serão exibidas no campo <strong>Contents Breakdown</strong> na página de detalhes para os compradores.
+              {t.sell.contentsDesc}
             </p>
 
             {/* ZIP Sync Status Indicator Banner */}
@@ -969,7 +1004,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                 <div className="flex items-center gap-2">
                   <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>
-                    <strong>Sincronização Automática:</strong> Breakdown preenchido diretamente das pastas encontradas no arquivo <strong>{zipFileName}</strong>.
+                    <strong>{t.sell.autoSync}:</strong> <strong>{zipFileName}</strong>
                   </span>
                 </div>
                 {packageFile && (
@@ -996,17 +1031,17 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                   <input
                     type="text"
                     value={item.name}
-                    placeholder="Nome do componente (ex: 808s, Kicks, Serum Leads...)"
+                    placeholder={t.sell.componentPlaceholder}
                     onChange={(e) => handleUpdateBreakdownItem(item.id, 'name', e.target.value)}
                     className="flex-grow bg-transparent text-black dark:text-white font-sans text-xs outline-none"
                     required
                   />
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="font-mono text-[10px] text-neutral-400 uppercase">Qtd:</span>
+                    <span className="font-mono text-[10px] text-neutral-400 uppercase">{t.sell.quantity}:</span>
                     <input
                       type="text"
                       value={item.count}
-                      placeholder="Qtd"
+                      placeholder={t.sell.quantity}
                       onChange={(e) => handleUpdateBreakdownItem(item.id, 'count', e.target.value)}
                       className="w-16 bg-neutral-100 dark:bg-neutral-800 text-black dark:text-white font-mono text-xs text-center py-1 px-1.5 border border-neutral-200 dark:border-neutral-700 outline-none"
                     />
@@ -1015,7 +1050,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                     type="button"
                     onClick={() => handleRemoveBreakdownItem(item.id)}
                     className="p-1 text-neutral-400 hover:text-red-500 transition-colors cursor-pointer shrink-0"
-                    title="Remover item"
+                    title={t.sell.removeItem}
                     disabled={breakdownItems.length <= 1}
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1030,20 +1065,20 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
               className="font-mono text-xs border border-dashed border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white py-2.5 px-4 w-full flex items-center justify-center gap-2 text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white bg-neutral-50/50 dark:bg-neutral-900/50 cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              Adicionar Componente ao Sound Kit
+              {t.sell.addComponent}
             </button>
           </section>
 
           {/* Taxonomy Section */}
           <section className="space-y-6">
             <h2 className="font-sans text-lg font-bold border-b border-neutral-200 dark:border-neutral-800 pb-2 uppercase tracking-tight text-primary">
-              4. Taxonomy
+              4. {t.sell.taxonomy}
             </h2>
             
             {/* Custom Tag Input with + Button */}
             <div className="space-y-3">
               <label className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400" htmlFor="custom_tag_input">
-                Add Custom Tags
+                {t.sell.addCustomTags}
               </label>
               <div className="flex gap-2 max-w-md">
                 <div className="relative flex-grow">
@@ -1053,7 +1088,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                   <input
                     id="custom_tag_input"
                     type="text"
-                    placeholder="Type custom tag (e.g. ACID, GLITCH)..."
+                    placeholder={t.sell.customTagPlaceholder}
                     value={customTagInput}
                     onChange={(e) => setCustomTagInput(e.target.value)}
                     onKeyDown={(e) => {
@@ -1069,10 +1104,10 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                   type="button"
                   onClick={() => handleAddCustomTag()}
                   className="bg-black dark:bg-white text-white dark:text-black hover:opacity-90 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shrink-0 transition-opacity"
-                  title="Add tag"
+                  title={t.sell.addTag}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Add
+                  {t.sell.addTag}
                 </button>
               </div>
             </div>
@@ -1081,7 +1116,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
             {tags.length > 0 && (
               <div className="space-y-2 pt-2">
                 <span className="block font-mono text-[9px] uppercase font-bold text-neutral-400">
-                  Active Selected Tags ({tags.length})
+                  {t.sell.activeTags} ({tags.length})
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {tags.map((tag) => (
@@ -1094,7 +1129,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
                         type="button"
                         onClick={() => handleRemoveTag(tag)}
                         className="hover:text-neutral-300 dark:hover:text-neutral-700 cursor-pointer p-0.5"
-                        title={`Remove ${tag}`}
+                        title={`${t.sell.removeItem}: ${tag}`}
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -1107,7 +1142,7 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
             {/* Suggested Available Preset Tags */}
             <div className="space-y-2 pt-2">
               <span className="block font-mono text-[10px] uppercase font-bold text-neutral-500 dark:text-neutral-400">
-                Suggested Presets (Click to toggle)
+                {t.sell.suggestedTags}
               </span>
               <div className="flex flex-wrap gap-2">
                 {AVAILABLE_TAGS.map((tag) => {
@@ -1138,14 +1173,14 @@ export default function SellView({ onPublish, onNavigate, creatorName, isLoggedI
               onClick={() => onNavigate('home')}
               className="font-mono text-xs border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white px-8 py-3 bg-white dark:bg-neutral-900 text-black dark:text-white uppercase tracking-wider font-semibold cursor-pointer transition-colors"
             >
-              Cancel Draft
+              {t.sell.cancelDraft}
             </button>
             <button
               type="submit"
               disabled={isUploading}
               className="font-mono text-xs bg-black dark:bg-white text-white dark:text-black px-8 py-3 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all uppercase tracking-wider font-extrabold cursor-pointer"
             >
-              {isUploading ? 'Publicando...' : 'Publish Kit'}
+              {isUploading ? t.sell.publishLoading : t.sell.publishKitButton}
             </button>
           </div>
 
