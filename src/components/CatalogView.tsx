@@ -604,10 +604,10 @@ export default function CatalogView({
                         ${item.price}
                       </span>
                     </div>
-                    <p className="font-mono text-[10px] text-neutral-400 capitalize tracking-wide leading-none">
-                      By {item.creator.toLowerCase()}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5 mt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                      <p className="font-mono text-[10px] text-neutral-400 capitalize tracking-wide leading-none truncate max-w-full">
+                        By {item.creator.toLowerCase()}
+                      </p>
                       {item.category === 'sample_pack' && item.fileCount && (
                         <span className="px-2 py-0.5 border border-neutral-200 dark:border-neutral-800 font-mono text-[9px] text-neutral-500 dark:text-neutral-400 uppercase">
                           {item.fileCount} Samples
@@ -623,10 +623,6 @@ export default function CatalogView({
                           {item.specifications.format}
                         </span>
                       )}
-                    </div>
-                    
-                    {/* Taxonomy Tags chips */}
-                    <div className="flex flex-wrap gap-1 mt-1">
                       {item.tags.slice(0, 2).map((tag, i) => (
                         <span
                           key={i}

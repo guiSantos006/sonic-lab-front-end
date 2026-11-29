@@ -346,12 +346,27 @@ export default function HomeView({
 
                 <div className="flex flex-col justify-between flex-1 py-1 min-w-0">
                   <div>
-                    <span className="font-mono text-[10px] text-neutral-500 uppercase tracking-widest mb-1.5 block">
-                      {item.tags[0] || 'Analog Textures'}
-                    </span>
                     <h3 className="font-sans text-base font-extrabold text-primary mb-1 group-hover:underline">
                       {item.title}
                     </h3>
+                    <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                      <span className="font-mono text-[9px] text-neutral-400 capitalize tracking-wide leading-none truncate max-w-[180px]">
+                        By {item.creator.toLowerCase()}
+                      </span>
+                      {item.fileCount && (
+                        <span className="px-2 py-0.5 border border-neutral-200 dark:border-neutral-800 font-mono text-[9px] text-neutral-500 dark:text-neutral-400 uppercase">
+                          {item.fileCount} Samples
+                        </span>
+                      )}
+                      {item.tags.slice(0, 2).map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 border border-neutral-200 dark:border-neutral-800 font-mono text-[9px] text-neutral-500 dark:text-neutral-400 uppercase"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
                     <p className="font-sans text-xs text-neutral-500 dark:text-neutral-400 line-clamp-2 leading-relaxed">
                       {item.description}
                     </p>
